@@ -1,0 +1,99 @@
+import numpy as np
+import pandas as pd
+import pytest
+from scipy.stats import norm
+
+import pricing
+import risk
+from data import synthetic_prices, to_per_gallon
+
+
+@pytest.fixture(scope="module")
+def prices_gal():
+    return to_per_gallon(synthetic_prices())
+
+
+def make_pos(prices_gal, structure="Collar", underlying="heating_oil", ratio=0.5, r=0.04):
+    jet0 = float(prices_gal["jet"].iloc[-1])
+    und0 = float(prices_gal[underlying].iloc[-1])
+    strikes = {"Swap": [und0], "Collar": [und0 * 0.85, und0 * 1.1], "Call (cap)": [und0 * 1.1]}[structure]
+    legs = pricing.build_structure(structure, *strikes)
+    return risk.Position(legs=legs, underlying=underlying, hedge_gal=30e6 * ratio, exposure_gal=30e6,
+                         T=0.5, sigma=0.35, r=r, jet0=jet0, und0=und0)
+
+
+def test_var_es_normal_sample():
+    pnl = np.random.default_rng(0).standard_normal(400_000)
+    var, es = risk.var_es(pnl, 0.99)
+    assert var == pytest.approx(norm.ppf(0.99), abs=0.02)
+    assert es == pytest.approx(norm.pdf(norm.ppf(0.99)) / 0.01, abs=0.03)
+
+
+def test_parametric_var_two_factor():
+    w = np.array([1.0, -2.0])
+    cov = np.array([[0.04, 0.01], [0.01, 0.09]])
+    var, es = risk.parametric_var_es(w, cov, 0.95)
+    sigma = np.sqrt(0.04 + 4 * 0.09 - 4 * 0.01)
+    assert var == pytest.approx(1.6449 * sigma, rel=1e-4)
+    assert es > var
+
+
+def test_cholesky_recovers_covariance():
+    cov = np.array([[0.04, 0.018], [0.018, 0.09]])
+    draws = risk.correlated_normals(cov, 300_000, seed=1)
+    assert np.allclose(np.cov(draws.T), cov, atol=2e-3)
+
+
+def test_perfect_jet_swap_hedge_has_no_risk(prices_gal):
+    pos = make_pos(prices_gal, "Swap", underlying="jet", ratio=1.0, r=0.0)
+    jet1 = pos.jet0 * np.array([0.5, 1.0, 1.7])
+    p = pos.pnl(jet1, jet1)
+    assert np.allclose(p["Net position"], 0.0, atol=1e-6)
+
+
+def test_hedge_reduces_var(prices_gal):
+    pos = make_pos(prices_gal, "Swap", underlying="heating_oil", ratio=0.8)
+    table, _ = risk.compute_var(pos, prices_gal.iloc[-800:], 0.95, 10, n_sims=5000)
+    t = table.set_index(["View", "Method"])["VaR"]
+    for m in ["Historical", "Parametric", "Monte Carlo"]:
+        assert t[("Net position", m)] < t[("Unhedged exposure", m)]
+
+
+def test_methods_roughly_agree_for_linear_book(prices_gal):
+    pos = make_pos(prices_gal, "Swap", underlying="brent", ratio=0.5)
+    table, _ = risk.compute_var(pos, prices_gal.iloc[-800:], 0.95, 1, n_sims=50_000)
+    t = table.set_index(["View", "Method"])["VaR"]
+    assert t[("Net position", "Monte Carlo")] == pytest.approx(t[("Net position", "Parametric")], rel=0.1)
+
+
+def test_stress_table_and_collateral(prices_gal):
+    pos = make_pos(prices_gal, "Swap")
+    custom = [{"name": "down", "proxy_shock": -0.4, "crack_shock_bbl": 0.0}]
+    st = risk.stress_table(pos, prices_gal, custom, csa_threshold=1e6)
+    assert {"Historical: 2008 GFC crash", "Historical: 2020 COVID crash", "down"} <= set(st["Scenario"])
+    down = st.set_index("Scenario").loc["down"]
+    assert down["Hedge P&L"] < 0  # swap loses when prices fall
+    assert down["Collateral call"] == pytest.approx(-down["Hedge P&L"] - 1e6)
+
+
+def test_collateral_call_and_rag():
+    assert np.allclose(risk.collateral_call([-10, -3, 5], 4), [6, 0, 0])
+    assert risk.rag(0.5) == "Green" and risk.rag(0.85) == "Amber" and risk.rag(1.2) == "Red"
+
+
+def test_kupiec():
+    assert risk.kupiec_pof(5, 500, 0.99)["LR"] == pytest.approx(0.0, abs=1e-9)
+    res = risk.kupiec_pof(15, 250, 0.99)
+    # Reference: LR = -2 ln[(0.99^235 0.01^15) / ((235/250)^235 (15/250)^15)]
+    ref = -2 * (235 * np.log(0.99) + 15 * np.log(0.01) - 235 * np.log(235 / 250) - 15 * np.log(15 / 250))
+    assert res["LR"] == pytest.approx(ref)
+    assert res["p_value"] < 0.01
+    assert risk.kupiec_pof(0, 250, 0.99)["LR"] == pytest.approx(-2 * 250 * np.log(0.99))
+
+
+def test_backtest_runs(prices_gal):
+    pos = make_pos(prices_gal)
+    df, kp = risk.backtest(pos, prices_gal, 0.95)
+    assert len(df) == 500 and kp["n"] == 500
+    assert 0 <= kp["p_value"] <= 1
+    assert isinstance(df.index, pd.DatetimeIndex)

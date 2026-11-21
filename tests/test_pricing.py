@@ -1,0 +1,91 @@
+import numpy as np
+import pytest
+
+import pricing
+from pricing import Leg
+
+
+def test_black76_known_value():
+    # ATM, r=0: C = F * (2 N(sigma sqrt(T)/2) - 1)
+    assert pricing.black76(100, 100, 1.0, 0.2, 0.0, "call") == pytest.approx(7.9656, abs=1e-4)
+
+
+@pytest.mark.parametrize("K", [80.0, 100.0, 125.0])
+def test_put_call_parity(K):
+    F, T, s, r = 100.0, 0.75, 0.35, 0.04
+    c = pricing.black76(F, K, T, s, r, "call")
+    p = pricing.black76(F, K, T, s, r, "put")
+    assert c - p == pytest.approx(np.exp(-r * T) * (F - K), abs=1e-10)
+
+
+@pytest.mark.parametrize("kind", ["call", "put"])
+def test_greeks_match_finite_differences(kind):
+    F, K, T, s, r, h = 2.5, 2.6, 0.5, 0.4, 0.03, 1e-4
+    g = pricing.black76_greeks(F, K, T, s, r, kind)
+    price = lambda f=F, vol=s: pricing.black76(f, K, T, vol, r, kind)
+    assert g["delta"] == pytest.approx((price(F + h) - price(F - h)) / (2 * h), rel=1e-5)
+    assert g["gamma"] == pytest.approx((price(F + h) - 2 * price() + price(F - h)) / h**2, rel=1e-3)
+    assert g["vega"] == pytest.approx((price(vol=s + h) - price(vol=s - h)) / (2 * h) / 100, rel=1e-5)
+
+
+def test_expiry_is_intrinsic():
+    assert pricing.black76(3.0, 2.5, 0.0, 0.3, 0.05, "call") == pytest.approx(0.5)
+    assert pricing.black76(3.0, 2.5, 0.0, 0.3, 0.05, "put") == pytest.approx(0.0)
+
+
+def test_swap_locks_price():
+    legs = pricing.build_structure("Swap", 2.5)
+    S = np.linspace(1, 5, 50)
+    assert np.allclose(pricing.net_cost(legs, S, premium=0.0), 2.5)
+    m = pricing.profile_metrics(legs, 0.0)
+    assert m["cap"] == pytest.approx(2.5) and m["floor"] == pytest.approx(2.5)
+    assert m["breakevens"][0][0] == pytest.approx(2.5, abs=1e-3)
+
+
+def test_call_cap_and_breakeven():
+    legs = pricing.build_structure("Call (cap)", 3.0)
+    prem = pricing.upfront_premium(legs, 2.8, 0.5, 0.35, 0.04)
+    m = pricing.profile_metrics(legs, prem)
+    assert prem > 0
+    assert m["cap"] == pytest.approx(3.0 + prem, abs=1e-6)
+    assert m["floor"] is None
+    assert m["breakevens"][0][0] == pytest.approx(3.0 + prem, abs=1e-3)
+
+
+def test_collar_is_bounded_with_basis():
+    legs = pricing.build_structure("Collar", 2.4, 3.0)
+    basis, prem = 0.2, 0.01
+    m = pricing.profile_metrics(legs, prem, basis)
+    assert m["cap"] == pytest.approx(3.0 + basis + prem, abs=1e-6)
+    assert m["floor"] == pytest.approx(2.4 + basis + prem, abs=1e-6)
+
+
+def test_zero_cost_collar_breakeven_is_a_range():
+    legs = pricing.build_structure("Collar", 2.4, 3.0)
+    (lo, hi), = pricing.profile_metrics(legs, 0.0)["breakevens"]
+    assert lo == pytest.approx(2.4, abs=1e-3) and hi == pytest.approx(3.0, abs=1e-3)
+
+
+def test_three_way_collar_loses_protection():
+    legs = pricing.build_structure("Three-way collar", 2.4, 3.0, 3.6)
+    m = pricing.profile_metrics(legs, 0.0)
+    assert m["cap"] is None
+    assert m["max_payoff"] == pytest.approx(0.6, abs=1e-6)
+    assert pricing.net_cost(legs, 5.0, 0.0) == pytest.approx(5.0 - 0.6)
+    assert pricing.net_cost(legs, 3.3, 0.0) == pytest.approx(3.0)
+
+
+def test_invalid_strikes_rejected():
+    with pytest.raises(ValueError):
+        pricing.build_structure("Collar", 3.0, 2.4)
+    with pytest.raises(ValueError):
+        Leg("digital", 1.0, 1)
+
+
+def test_book_greeks_sum_legs():
+    legs = pricing.build_structure("Collar", 2.4, 3.0)
+    g = pricing.book_greeks(legs, 2.7, 0.5, 0.4, 0.03)
+    put = pricing.black76_greeks(2.7, 2.4, 0.5, 0.4, 0.03, "put")
+    call = pricing.black76_greeks(2.7, 3.0, 0.5, 0.4, 0.03, "call")
+    assert g["delta"] == pytest.approx(call["delta"] - put["delta"])
+    assert g["vega"] == pytest.approx(call["vega"] - put["vega"])

@@ -1,0 +1,45 @@
+# Jet Fuel Hedging Lab
+
+A Streamlit app for analysing airline jet fuel hedges: payoff design, proxy (basis) risk, and VaR.
+
+## Run
+
+```bash
+python3 -m venv .venv && source .venv/bin/activate   # or: uv venv --python 3.12
+pip install -r requirements.txt
+streamlit run app.py
+```
+
+Tests: `pytest`
+
+## Tabs
+
+1. **Payoff Builder** — swap, call (cap), collar, three-way collar on jet fuel or a proxy (heating oil, Brent, WTI).
+   Black-76 premiums and Greeks, net fuel cost vs spot, breakevens, effective cap/floor.
+2. **Proxy Analyzer** — jet vs Brent / WTI / heating oil: rolling correlation, regression R²,
+   minimum-variance hedge ratio h* = ρ·σ_jet/σ_proxy, contracts needed, basis chart with 2008 / 2020 / 2022 shaded.
+3. **Risk & VaR** — Historical, Parametric (delta-normal) and Monte Carlo (Cholesky) VaR + Expected Shortfall for the
+   unhedged exposure, the hedge book and the net position; stress tests; margin / liquidity-at-risk;
+   RAG limit monitor; Kupiec backtest; correlation heatmap.
+
+## Layout
+
+| File | Purpose |
+|---|---|
+| `app.py` | Streamlit UI only |
+| `data.py` | Loads FRED jet fuel (DJFUELUSGULF) + yfinance BZ=F, CL=F, HO=F; falls back to `data/sample_prices.csv`, then synthetic data |
+| `pricing.py` | Black-76, Greeks, structure payoffs, cap/floor/breakeven analytics |
+| `proxy.py` | Hedge ratios, regressions, rolling correlation, basis |
+| `risk.py` | VaR/ES, stress, margin/LaR, limits, Kupiec backtest |
+| `tests/` | Unit tests |
+
+Refresh the bundled fallback CSV with `python data.py`.
+
+## Conventions & simplifications
+
+- Jet and heating oil are quoted in $/gal, crude in $/bbl; everything is converted to $/gal internally (42 gal = 1 bbl).
+- The airline is short fuel: P&L of the unhedged exposure is −volume × Δjet.
+- The front-month futures price stands in for the forward; one flat implied vol for all strikes (no skew).
+- Hedge ratios use $/gal price changes (weekly by default to avoid spot vs settlement timing mismatch).
+- Stress tests are instantaneous; custom shocks move the hedge underlying and keep today's basis plus a crack shock.
+- The backtest uses the current position's deltas against the last 500 days of realised moves.
