@@ -1,0 +1,33 @@
+import pytest
+
+import education
+import pricing
+
+
+def test_fuel_math():
+    assert education.fuel_bill(1e9, 2.5) == pytest.approx(2.5e9)
+    assert education.cost_of_bbl_move(42e6, 1.0) == pytest.approx(1e6)  # 1M bbl x $1
+
+
+@pytest.mark.parametrize("structure", pricing.STRUCTURES)
+def test_describe_every_structure(structure):
+    strikes = {"Swap": [2.5], "Call (cap)": [2.8], "Collar": [2.2, 2.8], "Three-way collar": [2.2, 2.8, 3.4]}[structure]
+    text = education.describe_hedge(structure, strikes, 0.05, 0.5, "Heating oil (ULSD)", 0.1)
+    assert "50%" in text and "basis risk" in text
+    assert f"${strikes[-1] + 0.1:.2f}" in text or f"${strikes[-1] + 0.1 + 0.05:.2f}" in text
+
+
+def test_no_basis_note_for_jet_hedge():
+    text = education.describe_hedge("Swap", [2.5], 0.0, 1.0, "Jet fuel", 0.0)
+    assert "basis risk" not in text and "$2.50/gal" in text
+
+
+def test_unknown_structure_rejected():
+    with pytest.raises(ValueError):
+        education.describe_hedge("Butterfly", [1.0], 0.0, 0.5, "Jet fuel", 0.0)
+
+
+def test_lessons_cover_every_tab():
+    tabs = {lesson.tab for lesson in education.LESSONS}
+    assert {"Payoff Builder", "Proxy Analyzer", "Risk & VaR"} <= tabs
+    assert all(lesson.body.strip() for lesson in education.LESSONS)

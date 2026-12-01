@@ -9,6 +9,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
+import education
 import pricing
 import proxy
 import risk
@@ -156,7 +157,7 @@ st.title("Jet Fuel Hedging Lab")
 st.caption(f"Jet fuel (USGC) **${jet0:.3f}/gal** (${jet0 * GAL_PER_BBL:.2f}/bbl) · "
            f"{LABELS[underlying]} **{und_native0:,.2f} {unit}** · basis jet − underlying "
            f"**{(jet0 - und0) * GAL_PER_BBL:+.2f} $/bbl** · as of {prices_native.index[-1]:%d %b %Y}")
-tab1, tab2, tab3 = st.tabs(["📈 Payoff Builder", "🔗 Proxy Analyzer", "🛡️ Risk & VaR"])
+tab1, tab2, tab3, tab4 = st.tabs(["📈 Payoff Builder", "🔗 Proxy Analyzer", "🛡️ Risk & VaR", "🎓 Learn"])
 
 # ====================================================================== TAB 1
 with tab1:
@@ -457,3 +458,45 @@ with tab3:
                     marker=dict(color=CRIT, size=9, symbol="x"), hovertemplate="$%{y:.2f}M")
     style(fig, "Last 500 days: realised P&L vs prior-day 1-day VaR", height=360, ytitle="$M")
     st.plotly_chart(fig, width="stretch")
+
+# ====================================================================== TAB 4
+with tab4:
+    st.header("Learn: jet fuel hedging in plain English")
+    st.caption("A short guide to every concept in this app, with real airline examples. "
+               "No finance background needed. Each section says which tab it explains.")
+
+    left, right = st.columns([1, 1.3])
+    with left:
+        st.subheader("How to use the app")
+        st.markdown(education.HOW_TO_USE)
+    with right:
+        st.subheader("Worked example: why fuel matters")
+        annual_gal = st.number_input("Airline's annual fuel burn (gallons)", 10_000_000, 10_000_000_000, 1_000_000_000,
+                                     step=100_000_000, format="%d",
+                                     help="A large US network airline burns roughly 3–4 billion gallons a year.")
+        crack = (jet0 - float(prices_gal["brent"].iloc[-1])) * GAL_PER_BBL
+        w1, w2, w3 = st.columns(3)
+        w1.metric("Annual fuel bill", money(education.fuel_bill(annual_gal, jet0)), f"at today's ${jet0:.2f}/gal",
+                  delta_color="off", delta_arrow="off")
+        w2.metric("Cost of +$10/bbl", money(education.cost_of_bbl_move(annual_gal, 10)),
+                  f"= +${10 / GAL_PER_BBL:.3f}/gal", delta_color="off", delta_arrow="off")
+        w3.metric("Jet crack vs Brent", f"${crack:,.1f}/bbl", "typical ≈ $15–25", delta_color="off", delta_arrow="off")
+        st.caption(f"Every $1/bbl move changes this airline's annual bill by about "
+                   f"{money(education.cost_of_bbl_move(annual_gal))}. That's the risk hedging manages.")
+
+    basis_now = 0.0 if underlying == "jet" else jet0 - und0
+    st.info(education.describe_hedge(structure, [l.strike for l in legs], premium, hedge_ratio,
+                                     "Jet fuel" if underlying == "jet" else LABELS[underlying], basis_now)
+            + " Change the sidebar and this summary updates.")
+
+    st.subheader("Lessons")
+    for i, lesson in enumerate(education.LESSONS):
+        with st.expander(f"{lesson.title}  ·  *{lesson.tab}*", expanded=i == 0):
+            st.markdown(lesson.body)
+            if lesson.case:
+                st.success("**🏢 In the real world**\n\n" + lesson.case.strip())
+
+    st.subheader("Glossary")
+    st.dataframe(pd.DataFrame(education.GLOSSARY.items(), columns=["Term", "Meaning"]), hide_index=True,
+                 width="stretch")
+    st.caption("Business examples are simplified for teaching; figures are approximate and drawn from public reporting.")
