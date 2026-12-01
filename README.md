@@ -6,7 +6,7 @@ A Streamlit app for analysing airline jet fuel hedges: payoff design, proxy (bas
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate   # or: uv venv --python 3.12
-pip install -r requirements.txt
+pip install -r requirements.txt   # uv-made venv (no pip): uv pip install -r requirements.txt
 streamlit run app.py
 ```
 
@@ -21,6 +21,9 @@ Tests: `pytest`
 3. **Risk & VaR** — Historical, Parametric (delta-normal) and Monte Carlo (Cholesky) VaR + Expected Shortfall for the
    unhedged exposure, the hedge book and the net position; stress tests; margin / liquidity-at-risk;
    RAG limit monitor; Kupiec backtest; correlation heatmap.
+4. **Learn** — plain-English guide for students: every concept in the app, a live worked example, a summary of the
+   hedge currently set in the sidebar, real airline cases (Southwest, 2008, 2020 over-hedging, 2022 crack spike,
+   Metallgesellschaft) and a glossary.
 
 ## Layout
 
@@ -31,6 +34,7 @@ Tests: `pytest`
 | `pricing.py` | Black-76, Greeks, structure payoffs, cap/floor/breakeven analytics |
 | `proxy.py` | Hedge ratios, regressions, rolling correlation, basis |
 | `risk.py` | VaR/ES, stress, margin/LaR, limits, Kupiec backtest |
+| `education.py` | Learn-tab text and worked-example helpers |
 | `tests/` | Unit tests |
 
 Refresh the bundled fallback CSV with `python data.py`.
