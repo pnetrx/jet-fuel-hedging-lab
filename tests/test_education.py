@@ -31,3 +31,9 @@ def test_lessons_cover_every_tab():
     tabs = {lesson.tab for lesson in education.LESSONS}
     assert {"Payoff Builder", "Proxy Analyzer", "Risk & VaR"} <= tabs
     assert all(lesson.body.strip() for lesson in education.LESSONS)
+
+
+def test_crack_context():
+    c = education.crack_context([10, 20, 30, float("nan"), 40])
+    assert c["now"] == 40 and c["median"] == 25 and c["pct_rank"] == 1.0
+    assert education.crack_context([30, 10, 20])["pct_rank"] == pytest.approx(2 / 3)

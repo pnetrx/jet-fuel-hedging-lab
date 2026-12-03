@@ -216,12 +216,32 @@ def kupiec_pof(exceptions: int, n: int, alpha: float) -> dict:
     return {"exceptions": x, "n": n, "expected": n * p, "LR": lr, "p_value": float(1 - chi2.cdf(lr, 1))}
 
 
+BACKTEST_METHODS = ["Historical (250d)", "EWMA (λ = 0.94)"]
+
+
+def var_forecast(pnl: pd.Series, alpha: float, method: str = BACKTEST_METHODS[0],
+                 window: int = 250, lam: float = 0.94) -> pd.Series:
+    """1-day VaR (positive loss) known at the START of each day, i.e. using data up to the day before.
+
+    Historical: empirical quantile of the last `window` days (slow to react to a volatility jump).
+    EWMA:       RiskMetrics sigma_t^2 = lam*sigma_{t-1}^2 + (1-lam)*pnl_{t-1}^2, VaR = z_alpha*sigma_t
+                (recent days weigh most, so it adapts quickly when markets turn volatile).
+    """
+    if method == BACKTEST_METHODS[1]:
+        sigma = np.sqrt(pnl.pow(2).ewm(alpha=1 - lam, adjust=False).mean())
+        return (norm.ppf(alpha) * sigma).shift(1)
+    if method == BACKTEST_METHODS[0]:
+        return -pnl.rolling(window).quantile(1 - alpha).shift(1)
+    raise ValueError(f"unknown backtest method {method!r}")
+
+
 def backtest(pos: Position, prices_gal: pd.DataFrame, alpha: float, window: int = 250,
-             test_days: int = 500, view: str = "Net position") -> tuple[pd.DataFrame, dict]:
-    """Rolling 1-day historical VaR on the current (delta-equivalent) position vs realised P&L."""
+             test_days: int = 500, view: str = "Net position",
+             method: str = BACKTEST_METHODS[0]) -> tuple[pd.DataFrame, dict]:
+    """Rolling 1-day VaR on the current (delta-equivalent) position vs realised P&L."""
     rets = log_returns(prices_gal[pos.factors], 1)
     pnl = pd.Series(rets.values @ pos.dollar_deltas()[view], index=rets.index)
-    var = -pnl.rolling(window).quantile(1 - alpha).shift(1)  # VaR known at start of day
+    var = var_forecast(pnl, alpha, method, window)
     df = pd.DataFrame({"pnl": pnl, "var": var}).dropna().iloc[-test_days:]
     df["exception"] = df["pnl"] < -df["var"]
     return df, kupiec_pof(int(df["exception"].sum()), len(df), alpha)

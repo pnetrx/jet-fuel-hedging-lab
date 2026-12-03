@@ -21,6 +21,17 @@ def cost_of_bbl_move(annual_gal: float, move_bbl: float = 1.0) -> float:
     return annual_gal / GAL_PER_BBL * move_bbl
 
 
+def crack_context(crack_bbl) -> dict:
+    """Where today's jet crack sits in its own history: median, 10th-90th pct range and percentile rank."""
+    import numpy as np
+
+    s = np.asarray(crack_bbl, float)
+    s = s[np.isfinite(s)]
+    now = s[-1]
+    return {"now": float(now), "median": float(np.median(s)), "p10": float(np.percentile(s, 10)),
+            "p90": float(np.percentile(s, 90)), "pct_rank": float((s <= now).mean())}
+
+
 def describe_hedge(structure: str, strikes_gal: list[float], premium: float, hedge_ratio: float,
                    underlying_label: str, basis: float) -> str:
     """One-paragraph plain-English summary of the hedge currently set in the sidebar.
@@ -266,8 +277,12 @@ GLOSSARY = {
 }
 
 HOW_TO_USE = """
-1. **Sidebar:** pick a hedge underlying, structure, strikes, volume and hedge ratio. Every tab uses these.
-2. **Payoff Builder:** see what you pay per gallon at different jet prices, and what the hedge costs.
-3. **Proxy Analyzer:** check how well your chosen proxy actually tracks jet fuel.
-4. **Risk & VaR:** see how much the hedge cuts risk, what a crisis would do, and whether you can fund the margin calls.
+1. **Sidebar, Steps 1–2:** say how much fuel you need, then pick what to hedge with, the structure, the strikes and
+   the share hedged. Step 3 (pricing, risk, limits) is optional. Every tab updates live.
+2. **📈 Payoff Builder:** see what you pay per gallon at different jet prices, and what the hedge costs.
+3. **🔗 Proxy Analyzer:** check how well your chosen proxy actually tracks jet fuel (basis risk).
+4. **🛡️ Risk & VaR:** see how much the hedge cuts risk, what a crisis would do, and whether you can fund the margin calls.
+5. **🎓 Learn:** plain-English explanations and real airline stories for every concept.
+
+Hover over any **ⓘ** icon for a short explanation.
 """

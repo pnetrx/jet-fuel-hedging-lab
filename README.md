@@ -2,25 +2,37 @@
 
 A Streamlit app for analysing airline jet fuel hedges: payoff design, proxy (basis) risk, and VaR.
 
-## Run
+## Run locally
+
+Needs Python 3.10–3.13. From the project folder, one command does everything (creates `.venv`, installs the
+requirements, starts the app at http://localhost:8501):
 
 ```bash
-python3 -m venv .venv && source .venv/bin/activate   # or: uv venv --python 3.12
-pip install -r requirements.txt   # uv-made venv (no pip): uv pip install -r requirements.txt
-streamlit run app.py
+bash run.sh        # Mac / Linux
+run.bat            # Windows
 ```
 
-Tests: `pytest`
+It always uses the project's own `.venv`, so an older Streamlit from Anaconda or a global install can't get in the
+way. Tests: `.venv/bin/python -m pytest` (Windows: `.venv\Scripts\python -m pytest`).
+
+If live downloads fail (no internet, rate limits), the app automatically uses `data/sample_prices.csv`;
+you can also switch "Download live data" off in the sidebar.
+
+## Deploy (Streamlit Community Cloud)
+
+Push the repo to GitHub, go to share.streamlit.io → **Create app**, pick the repo and branch, set the main file
+to `app.py`, and deploy. The resulting `*.streamlit.app` URL is the app link.
 
 ## Tabs
 
 1. **Payoff Builder** — swap, call (cap), collar, three-way collar on jet fuel or a proxy (heating oil, Brent, WTI).
-   Black-76 premiums and Greeks, net fuel cost vs spot, breakevens, effective cap/floor.
+   Black-76 premiums and Greeks, net fuel cost vs spot, breakevens, effective cap/floor, delta-hedged % of exposure.
 2. **Proxy Analyzer** — jet vs Brent / WTI / heating oil: rolling correlation, regression R²,
-   minimum-variance hedge ratio h* = ρ·σ_jet/σ_proxy, contracts needed, basis chart with 2008 / 2020 / 2022 shaded.
+   minimum-variance hedge ratio h* = ρ·σ_jet/σ_proxy, contracts needed, the classic 80–125% hedge-accounting
+   effectiveness test, basis chart with 2008 / 2020 / 2022 shaded.
 3. **Risk & VaR** — Historical, Parametric (delta-normal) and Monte Carlo (Cholesky) VaR + Expected Shortfall for the
    unhedged exposure, the hedge book and the net position; stress tests; margin / liquidity-at-risk;
-   RAG limit monitor; Kupiec backtest; correlation heatmap.
+   RAG limit monitor; Kupiec backtest comparing 250-day historical vs EWMA (λ = 0.94) VaR; correlation heatmap.
 4. **Learn** — plain-English guide for students: every concept in the app, a live worked example, a summary of the
    hedge currently set in the sidebar, real airline cases (Southwest, 2008, 2020 over-hedging, 2022 crack spike,
    Metallgesellschaft) and a glossary.
@@ -35,6 +47,8 @@ Tests: `pytest`
 | `proxy.py` | Hedge ratios, regressions, rolling correlation, basis |
 | `risk.py` | VaR/ES, stress, margin/LaR, limits, Kupiec backtest |
 | `education.py` | Learn-tab text and worked-example helpers |
+| `.streamlit/config.toml` | Colour theme |
+| `run.sh` / `run.bat` | One-command launchers |
 | `tests/` | Unit tests |
 
 Refresh the bundled fallback CSV with `python data.py`.
@@ -46,4 +60,5 @@ Refresh the bundled fallback CSV with `python data.py`.
 - The front-month futures price stands in for the forward; one flat implied vol for all strikes (no skew).
 - Hedge ratios use $/gal price changes (weekly by default to avoid spot vs settlement timing mismatch).
 - Stress tests are instantaneous; custom shocks move the hedge underlying and keep today's basis plus a crack shock.
-- The backtest uses the current position's deltas against the last 500 days of realised moves.
+- The backtest uses the current position's deltas against the last 500 days of realised moves; EWMA VaR assumes
+  zero mean and normal shocks scaled by the RiskMetrics volatility.

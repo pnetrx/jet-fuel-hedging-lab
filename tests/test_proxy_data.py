@@ -46,3 +46,16 @@ def test_hedge_table_contracts():
 def test_basis_in_bbl():
     g = pd.DataFrame({"jet": [3.0], "brent": [2.5]})
     assert proxy.basis_bbl(g, ["brent"]).iloc[0, 0] == pytest.approx(21.0)
+
+
+def test_effectiveness_test_rule():
+    assert proxy.effectiveness_test(0.90, 1.00) == "Pass"
+    assert proxy.effectiveness_test(0.80, 0.80) == "Pass"  # boundaries included
+    assert proxy.effectiveness_test(0.64, 1.00).startswith("Fail: R²")
+    assert "slope" in proxy.effectiveness_test(0.95, 1.40)
+
+
+def test_hedge_table_has_effectiveness_column():
+    g = to_per_gallon(synthetic_prices()).iloc[-1000:]
+    t = proxy.hedge_table(g, ["brent", "heating_oil"], hedged_gal=42_000_000)
+    assert t["80–125% test (1:1 hedge)"].str.match(r"^(Pass|Fail: )").all()

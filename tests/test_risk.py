@@ -97,3 +97,32 @@ def test_backtest_runs(prices_gal):
     assert len(df) == 500 and kp["n"] == 500
     assert 0 <= kp["p_value"] <= 1
     assert isinstance(df.index, pd.DatetimeIndex)
+
+
+def test_ewma_adapts_faster_than_historical_after_vol_jump():
+    rng = np.random.default_rng(5)
+    idx = pd.bdate_range("2020-01-01", periods=1500)
+    pnl = pd.Series(np.r_[rng.normal(0, 1, 1000), rng.normal(0, 3, 500)], index=idx)
+    exc = {}
+    for m in risk.BACKTEST_METHODS:
+        var = risk.var_forecast(pnl, 0.95, m)
+        exc[m] = int((pnl < -var).iloc[-500:].sum())
+    hist, ewma = exc[risk.BACKTEST_METHODS[0]], exc[risk.BACKTEST_METHODS[1]]
+    assert hist > ewma and ewma < 50  # expected 25 at 95%
+
+
+def test_var_forecast_uses_only_past_data():
+    pnl = pd.Series(np.arange(300, dtype=float), index=pd.bdate_range("2021-01-01", periods=300))
+    for m in risk.BACKTEST_METHODS:
+        v1 = risk.var_forecast(pnl, 0.95, m)
+        bumped = pnl.copy(); bumped.iloc[-1] = -1e9  # a shock on the last day must not change that day's VaR
+        assert risk.var_forecast(bumped, 0.95, m).iloc[-1] == pytest.approx(v1.iloc[-1])
+    with pytest.raises(ValueError):
+        risk.var_forecast(pnl, 0.95, "GARCH")
+
+
+def test_backtest_methods_run(prices_gal):
+    pos = make_pos(prices_gal)
+    for m in risk.BACKTEST_METHODS:
+        df, kp = risk.backtest(pos, prices_gal, 0.99, method=m)
+        assert len(df) == 500 and 0 <= kp["p_value"] <= 1

@@ -13,6 +13,21 @@ from data import CONTRACT_GAL, LABELS
 
 FREQ_RULES = {"Daily": None, "Weekly": "W-FRI", "Monthly": "ME"}
 
+# Classic "highly effective" hedge-accounting regression test (IAS 39 / US GAAP practice):
+# R² of at least 0.80 and, for a 1:1 hedge, a slope between 0.80 and 1.25.
+EFFECTIVE_R2 = 0.80
+EFFECTIVE_SLOPE = (0.80, 1.25)
+
+
+def effectiveness_test(r2: float, slope: float) -> str:
+    """'Pass' or 'Fail: <reason>' under the 80–125% regression rule for a 1:1 hedge."""
+    fails = []
+    if r2 < EFFECTIVE_R2:
+        fails.append(f"R² {r2:.2f} < {EFFECTIVE_R2:.2f}")
+    if not EFFECTIVE_SLOPE[0] <= slope <= EFFECTIVE_SLOPE[1]:
+        fails.append(f"slope {slope:.2f} outside {EFFECTIVE_SLOPE[0]:.2f}–{EFFECTIVE_SLOPE[1]:.2f}")
+    return "Pass" if not fails else "Fail: " + "; ".join(fails)
+
 
 def resample(prices: pd.DataFrame, freq: str) -> pd.DataFrame:
     rule = FREQ_RULES[freq]
@@ -57,6 +72,7 @@ def hedge_table(prices_gal: pd.DataFrame, proxies: list[str], hedged_gal: float)
             "σ proxy ($/gal)": st["sigma_proxy"],
             "Hedge ratio h*": st["h_star"],
             "Contracts needed": contracts,
+            "80–125% test (1:1 hedge)": effectiveness_test(st["r2"], st["beta_ols"]),
             "Obs": st["n_obs"],
             "key": p,
         })
