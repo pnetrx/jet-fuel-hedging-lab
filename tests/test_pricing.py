@@ -89,3 +89,32 @@ def test_book_greeks_sum_legs():
     call = pricing.black76_greeks(2.7, 3.0, 0.5, 0.4, 0.03, "call")
     assert g["delta"] == pytest.approx(call["delta"] - put["delta"])
     assert g["vega"] == pytest.approx(call["vega"] - put["vega"])
+
+
+# ---------------------------------------------------------- independent numbers
+def test_black76_matches_hull_textbook_example():
+    # Hull, "Options, Futures, and Other Derivatives", Black's model worked example: European
+    # futures option on crude oil, F0 = K = 20, T = 4 months, r = 9%, sigma = 25%. Hull: put = 1.12.
+    put = pricing.black76(20.0, 20.0, 4 / 12, 0.25, 0.09, "put")
+    assert round(float(put), 2) == 1.12
+    # At the money (F = K), put-call parity for futures options makes call = put.
+    assert pricing.black76(20.0, 20.0, 4 / 12, 0.25, 0.09, "call") == pytest.approx(put)
+
+
+# Hand-worked collar, jet fuel hedged with jet (no basis): sell a 2.00 put, buy a 2.50 call,
+# net premium 0.05 paid. Net cost = spot - (payoff - premium), all $/gal:
+#   spot  payoff                net cost
+#   1.50  -(2.00 - 1.50) = -0.50   1.50 + 0.50 + 0.05 = 2.05   (floor: savings given up)
+#   2.20   0                       2.20 + 0.05        = 2.25   (inside the band)
+#   3.00  +(3.00 - 2.50) = +0.50   3.00 - 0.50 + 0.05 = 2.55   (cap)
+@pytest.mark.parametrize("spot, payoff, cost", [(1.50, -0.50, 2.05), (2.20, 0.0, 2.25), (3.00, 0.50, 2.55)])
+def test_collar_hand_calculation(spot, payoff, cost):
+    legs = pricing.build_structure("Collar", 2.00, 2.50)
+    assert float(pricing.book_payoff(legs, spot)) == pytest.approx(payoff)
+    assert float(pricing.net_cost(legs, spot, premium=0.05)) == pytest.approx(cost)
+
+
+def test_collar_hand_calculation_cap_and_floor():
+    m = pricing.profile_metrics(pricing.build_structure("Collar", 2.00, 2.50), premium=0.05)
+    assert m["floor"] == pytest.approx(2.05, abs=1e-3)
+    assert m["cap"] == pytest.approx(2.55, abs=1e-3)
