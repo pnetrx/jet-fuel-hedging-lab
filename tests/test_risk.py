@@ -126,3 +126,26 @@ def test_backtest_methods_run(prices_gal):
     for m in risk.BACKTEST_METHODS:
         df, kp = risk.backtest(pos, prices_gal, 0.99, method=m)
         assert len(df) == 500 and 0 <= kp["p_value"] <= 1
+
+
+def test_bought_cap_never_posts_margin(prices_gal):
+    # An option buyer pays the premium upfront; the book is never a liability, so no margin.
+    pos = make_pos(prices_gal, "Call (cap)")
+    assert risk.initial_margin(pos, 0.05) == 0.0
+    assert risk.margin_curve(pos, threshold=0.0)["collateral_call"].max() == 0.0
+    custom = [{"name": "crash", "proxy_shock": -0.6, "crack_shock_bbl": 0.0}]
+    assert risk.stress_table(pos, prices_gal, custom, csa_threshold=0.0)["Collateral call"].max() == 0.0
+
+
+def test_collar_posts_margin_when_prices_fall(prices_gal):
+    pos = make_pos(prices_gal, "Collar")  # the sold put is an obligation
+    assert risk.initial_margin(pos, 0.05) == pytest.approx(0.05 * pos.hedge_gal * pos.und0)
+    mc = risk.margin_curve(pos, threshold=0.0).set_index("move")
+    assert mc["collateral_call"].iloc[0] > 0  # 60% fall: the put is deep in the money
+    assert mc["collateral_call"].iloc[-1] == 0  # 60% rise: the airline is owed money
+
+
+def test_collateral_follows_book_value_not_pnl():
+    # Book worth +8 to the airline loses 10: it is now a liability of 2, below a threshold of 4.
+    assert risk.collateral_call(-10, 4, mtm0=8) == pytest.approx(0.0)
+    assert risk.collateral_call(-15, 4, mtm0=8) == pytest.approx(3.0)

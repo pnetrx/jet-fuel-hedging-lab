@@ -128,8 +128,9 @@ st.markdown(CSS, unsafe_allow_html=True)
 # ------------------------------------------------------------------ data
 sb = st.sidebar
 sb.markdown("## ✈️ Hedge setup")
-prefer_live = sb.toggle("Download live data", value=True,
-                        help="FRED jet fuel + Yahoo Finance futures. Off = bundled CSV (or synthetic data).")
+prefer_live = sb.toggle("Download live data", value=False,
+                        help="Off (default) = the bundled, dated CSV snapshot, so the numbers are reproducible. "
+                             "On = latest FRED jet fuel + Yahoo Finance futures; numbers change daily.")
 prices_native, source = get_prices(prefer_live)
 prices_gal = to_per_gallon(prices_native)
 sb.caption(f"**Data:** {source}  \n{prices_native.index[0]:%b %Y} – {prices_native.index[-1]:%d %b %Y}, "
@@ -240,6 +241,9 @@ tab1, tab2, tab3, tab4 = st.tabs(["📈 Payoff Builder", "🔗 Proxy Analyzer", 
 
 # ====================================================================== TAB 1
 with tab1:
+    st.info(education.describe_hedge(structure, [l.strike for l in legs], premium, hedge_ratio,
+                                     "Jet fuel" if underlying == "jet" else LABELS[underlying],
+                                     0.0 if underlying == "jet" else basis))
     st.caption("What you end up paying for fuel at expiry with this hedge, per gallon of hedged volume.")
     m = pricing.profile_metrics(legs, premium, basis)
     be = ", ".join(f"${lo:.2f}" if abs(hi - lo) < 1e-9 else f"${lo:.2f}–{hi:.2f}" for lo, hi in m["breakevens"]) or "—"
@@ -266,7 +270,7 @@ with tab1:
     fig.add_scatter(x=x, y=x, name="Unhedged", line=dict(color=MUTED, width=2, dash="dash"))
     fig.add_scatter(x=x, y=hedged, name="Hedged gallons", line=dict(color=COLORS["jet"], width=2.5))
     fig.add_scatter(x=x, y=blended, name=f"Whole book ({hedge_ratio:.0%} hedged)", line=dict(color=ACCENT, width=2.5))
-    fig.add_vline(x=jet0, line=dict(color=MUTED, width=1, dash="dot"), annotation_text="today", annotation_position="top")
+    fig.add_vline(x=jet0, line=dict(color=MUTED, width=1, dash="dot"), annotation_text="today", annotation_position="bottom right")
     style(fig, ytitle="Net cost ($/gal)", xtitle="Jet fuel spot at expiry ($/gal)")
     fig.update_traces(hovertemplate="$%{y:.3f}")
     chart(left, fig, "Net fuel cost vs jet price",
@@ -276,7 +280,7 @@ with tab1:
     fig.add_scatter(x=x, y=hedge_pnl, name="Hedge P&L (net of premium)", line=dict(color=COLORS["jet"], width=2.5),
                     fill="tozeroy", fillcolor="rgba(42,120,214,0.10)", hovertemplate="$%{y:.3f}/gal", showlegend=False)
     fig.add_hline(y=0, line=dict(color=MUTED, width=1))
-    fig.add_vline(x=jet0, line=dict(color=MUTED, width=1, dash="dot"), annotation_text="today", annotation_position="top")
+    fig.add_vline(x=jet0, line=dict(color=MUTED, width=1, dash="dot"), annotation_text="today", annotation_position="bottom right")
     for leg in legs:
         fig.add_vline(x=leg.strike + basis, line=dict(color=MUTED, width=1, dash="dash"))
     style(fig, ytitle="P&L ($/gal)", xtitle="Jet fuel spot at expiry ($/gal)")
@@ -284,34 +288,34 @@ with tab1:
           f"Dashed lines = strikes in jet terms (strike {basis * GAL_PER_BBL:+.1f} $/bbl basis). "
           "Above zero the hedge pays you; below zero you pay.")
 
-    st.subheader("Black-76 pricing & Greeks")
-    st.caption("How each option leg is priced today and how the hedge's value reacts to the market.")
-    rows = []
-    for leg, k_native in zip(legs, strikes):
-        g = pricing.leg_greeks(leg, und0, T, sigma, rate)
-        rows.append({
-            "Leg": leg.label, f"Strike ({unit})": k_native, "Strike ($/gal)": leg.strike,
-            "Value ($/gal)": float(pricing.leg_value(leg, und0, T, sigma, rate)),
-            "Delta": float(g["delta"]), "Gamma": float(g["gamma"]), "Vega (per vol pt)": float(g["vega"]),
-        })
-    st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch",
-                 column_config={c: st.column_config.NumberColumn(format="%.4f") for c in
-                                ["Strike ($/gal)", "Value ($/gal)", "Delta", "Gamma", "Vega (per vol pt)"]})
-    bg = pricing.book_greeks(legs, und0, T, sigma, rate)
-    delta_gal = float(bg["delta"]) * hedge_gal
-    g1, g2, g3, g4 = st.columns(4)
-    card(g1, "Hedged volume", f"{hedge_gal / 1e6:,.1f}M gal", f"{hedge_gal / GAL_PER_BBL / 1e3:,.0f}K bbl")
-    card(g2, "Delta-hedged today", f"{delta_gal / exposure_gal:.0%}",
-         f"{delta_gal / 1e6:,.2f}M gal ≈ {delta_gal / CONTRACT_GAL[underlying]:,.0f} contracts",
-         help="Options only act like a full hedge deep in the money, so the protection you really have today "
-              "is the delta, not the headline hedge ratio.")
-    card(g3, "Gamma", f"{float(bg['gamma']) * hedge_gal / 1e6:,.2f}M gal", "change in delta per $1/gal",
-         help="How fast the delta-hedged amount changes as prices move.")
-    card(g4, "Vega", money(float(bg["vega"]) * hedge_gal), "value change per 1 vol point",
-         help="Gain or loss on the hedge book if implied volatility rises by one point.")
-    if price_mode == "Manual" and structure != "Swap":
-        st.caption(f"Manual premium in use; Black-76 would give ${b76_premium:.4f}/gal "
-                   f"(σ = {sigma:.1%}, T = {T:.2f}y, F = ${und0:.3f}/gal).")
+    with st.expander("Option pricing details: Black-76 premiums and Greeks"):
+        st.caption("How each option leg is priced today and how the hedge's value reacts to the market.")
+        rows = []
+        for leg, k_native in zip(legs, strikes):
+            g = pricing.leg_greeks(leg, und0, T, sigma, rate)
+            rows.append({
+                "Leg": leg.label, f"Strike ({unit})": k_native, "Strike ($/gal)": leg.strike,
+                "Value ($/gal)": float(pricing.leg_value(leg, und0, T, sigma, rate)),
+                "Delta": float(g["delta"]), "Gamma": float(g["gamma"]), "Vega (per vol pt)": float(g["vega"]),
+            })
+        st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch",
+                     column_config={c: st.column_config.NumberColumn(format="%.4f") for c in
+                                    ["Strike ($/gal)", "Value ($/gal)", "Delta", "Gamma", "Vega (per vol pt)"]})
+        bg = pricing.book_greeks(legs, und0, T, sigma, rate)
+        delta_gal = float(bg["delta"]) * hedge_gal
+        g1, g2, g3, g4 = st.columns(4)
+        card(g1, "Hedged volume", f"{hedge_gal / 1e6:,.1f}M gal", f"{hedge_gal / GAL_PER_BBL / 1e3:,.0f}K bbl")
+        card(g2, "Delta-hedged today", f"{delta_gal / exposure_gal:.0%}",
+             f"{delta_gal / 1e6:,.2f}M gal ≈ {delta_gal / CONTRACT_GAL[underlying]:,.0f} contracts",
+             help="Options only act like a full hedge deep in the money, so the protection you really have today "
+                  "is the delta, not the headline hedge ratio.")
+        card(g3, "Gamma", f"{float(bg['gamma']) * hedge_gal / 1e6:,.2f}M gal", "change in delta per $1/gal",
+             help="How fast the delta-hedged amount changes as prices move.")
+        card(g4, "Vega", money(float(bg["vega"]) * hedge_gal), "value change per 1 vol point",
+             help="Gain or loss on the hedge book if implied volatility rises by one point.")
+        if price_mode == "Manual" and structure != "Swap":
+            st.caption(f"Manual premium in use; Black-76 would give ${b76_premium:.4f}/gal "
+                       f"(σ = {sigma:.1%}, T = {T:.2f}y, F = ${und0:.3f}/gal).")
 
 # ====================================================================== TAB 2
 with tab2:
@@ -388,33 +392,33 @@ with tab2:
     fig.update_traces(hovertemplate="%{y:+.2f} $/bbl")
     chart(right, fig, "Basis / crack spread: jet minus proxy", "Spikes = jet got expensive relative to the hedge.")
 
-    st.subheader("Zoom in on one proxy")
-    pick_col, _ = st.columns([1, 3])
-    pick = pick_col.selectbox("Proxy to inspect", PROXIES, index=PROXIES.index(best), format_func=LABELS.get)
-    left, right = st.columns(2)
-    ch = proxy.price_changes(sample)
-    st_pick = proxy.min_variance_hedge(ch["jet"], ch[pick])
-    xs = np.linspace(ch[pick].min(), ch[pick].max(), 50)
-    fig = go.Figure()
-    fig.add_scatter(x=ch[pick], y=ch["jet"], mode="markers", name="Observations",
-                    marker=dict(color=COLORS[pick], size=8, opacity=0.45, line=dict(width=1, color="white")),
-                    customdata=ch.index.strftime("%Y-%m-%d"),
-                    hovertemplate="%{customdata}<br>Δproxy %{x:.3f}<br>Δjet %{y:.3f}<extra></extra>")
-    fig.add_scatter(x=xs, y=st_pick["beta_ols"] * xs, name=f"OLS slope {st_pick['beta_ols']:.2f}, R² {st_pick['r2']:.2f}",
-                    line=dict(color=MUTED, width=2), hoverinfo="skip")
-    style(fig, height=420, unified=False, xtitle=f"Δ {LABELS[pick]} ($/gal)", ytitle="Δ jet ($/gal)")
-    chart(left, fig, f"Δ jet vs Δ {LABELS[pick]} ({freq.lower()}, $/gal)")
+    with st.expander("Zoom in on one proxy: scatter plot and rolling hedge ratio"):
+        pick_col, _ = st.columns([1, 3])
+        pick = pick_col.selectbox("Proxy to inspect", PROXIES, index=PROXIES.index(best), format_func=LABELS.get)
+        left, right = st.columns(2)
+        ch = proxy.price_changes(sample)
+        st_pick = proxy.min_variance_hedge(ch["jet"], ch[pick])
+        xs = np.linspace(ch[pick].min(), ch[pick].max(), 50)
+        fig = go.Figure()
+        fig.add_scatter(x=ch[pick], y=ch["jet"], mode="markers", name="Observations",
+                        marker=dict(color=COLORS[pick], size=8, opacity=0.45, line=dict(width=1, color="white")),
+                        customdata=ch.index.strftime("%Y-%m-%d"),
+                        hovertemplate="%{customdata}<br>Δproxy %{x:.3f}<br>Δjet %{y:.3f}<extra></extra>")
+        fig.add_scatter(x=xs, y=st_pick["beta_ols"] * xs, name=f"OLS slope {st_pick['beta_ols']:.2f}, R² {st_pick['r2']:.2f}",
+                        line=dict(color=MUTED, width=2), hoverinfo="skip")
+        style(fig, height=420, unified=False, xtitle=f"Δ {LABELS[pick]} ($/gal)", ytitle="Δ jet ($/gal)")
+        chart(left, fig, f"Δ jet vs Δ {LABELS[pick]} ({freq.lower()}, $/gal)")
 
-    rh = proxy.rolling_hedge_ratio(sample, pick, int(window))
-    fig = go.Figure()
-    fig.add_scatter(x=rh.index, y=rh, name="Rolling h*", line=dict(color=COLORS[pick], width=2), hovertemplate="%{y:.2f}",
-                    showlegend=False)
-    fig.add_hline(y=st_pick["h_star"], line=dict(color=MUTED, width=1, dash="dash"),
-                  annotation_text=f"full-sample h* {st_pick['h_star']:.2f}", annotation_position="bottom right")
-    shade_episodes(fig, rh.index)
-    style(fig, height=420, ytitle="h*")
-    chart(right, fig, f"Rolling minimum-variance hedge ratio: {LABELS[pick]}",
-          "A hedge ratio that drifts means the hedge must be resized over time.")
+        rh = proxy.rolling_hedge_ratio(sample, pick, int(window))
+        fig = go.Figure()
+        fig.add_scatter(x=rh.index, y=rh, name="Rolling h*", line=dict(color=COLORS[pick], width=2), hovertemplate="%{y:.2f}",
+                        showlegend=False)
+        fig.add_hline(y=st_pick["h_star"], line=dict(color=MUTED, width=1, dash="dash"),
+                      annotation_text=f"full-sample h* {st_pick['h_star']:.2f}", annotation_position="bottom right")
+        shade_episodes(fig, rh.index)
+        style(fig, height=420, ytitle="h*")
+        chart(right, fig, f"Rolling minimum-variance hedge ratio: {LABELS[pick]}",
+              "A hedge ratio that drifts means the hedge must be resized over time.")
 
 # ====================================================================== TAB 3
 with tab3:
@@ -430,7 +434,7 @@ with tab3:
     unh_var = vt.loc[("Unhedged exposure", "Monte Carlo"), "VaR"]
     mtm = pos.mtm()
     im = risk.initial_margin(pos, im_pct)
-    lar = risk.liquidity_at_risk(samples["Monte Carlo"]["Hedge book"], csa_threshold, alpha)
+    lar = risk.liquidity_at_risk(samples["Monte Carlo"]["Hedge book"], csa_threshold, alpha, mtm)
     headroom = liquidity - im - lar
 
     custom = [
@@ -501,86 +505,91 @@ with tab3:
         "Collateral call": st.column_config.NumberColumn("Collateral call ($M)", format="%.1f"),
     })
 
-    left, right = st.columns(2)
-    with left:
-        st.subheader("Margin / liquidity-at-risk")
-        mc = risk.margin_curve(pos, csa_threshold)
+    with st.expander("Advanced: margin and liquidity, limit monitor, correlations, VaR backtest"):
+        left, right = st.columns(2)
+        with left:
+            st.subheader("Margin / liquidity-at-risk")
+            mc = risk.margin_curve(pos, csa_threshold)
+            fig = go.Figure()
+            fig.add_scatter(x=mc["move"], y=mc["collateral_call"] / 1e6, name="Collateral call",
+                            line=dict(color=CRIT, width=2), fill="tozeroy", fillcolor="rgba(208,59,59,0.10)",
+                            hovertemplate="$%{y:.1f}M")
+            fig.add_scatter(x=mc["move"], y=(mc["collateral_call"] + im) / 1e6, name="Call + initial margin",
+                            line=dict(color=MUTED, width=2, dash="dash"), hovertemplate="$%{y:.1f}M")
+            fig.add_hline(y=liquidity / 1e6, line=dict(color=COLORS["jet"], width=1, dash="dot"),
+                          annotation_text=f"cash available {money(liquidity)}", annotation_position="top left")
+            style(fig, height=360, xtitle=f"{LABELS[underlying]} move", ytitle="$M")
+            fig.update_xaxes(tickformat="+.0%")
+            chart(st, fig, f"Cash needed as {LABELS[underlying]} moves",
+                  f"Collateral is called when prices **fall** and the hedge book (swaps, sold puts) becomes a liability "
+                  f"of more than the {money(csa_threshold)} CSA threshold. LaR = {alpha:.0%} quantile of {hz} "
+                  f"collateral calls = {money(lar)}.")
+            if not risk.has_obligation(legs):
+                st.info("This hedge is only bought options: the premium is paid upfront, so the airline never "
+                        "posts margin or collateral.")
+
+        with right:
+            st.subheader("Limit monitor")
+            lo, hi = policy_band[0] / 100, policy_band[1] / 100
+            hr_dist = max(lo - hedge_ratio, hedge_ratio - hi, 0.0)
+            hr_status = "Green" if hr_dist == 0 else ("Amber" if hr_dist <= 0.05 else "Red")
+            limits = pd.DataFrame([
+                {"Limit": f"Net VaR ({alpha:.0%}, {hz})", "Current": money(net_var), "Limit value": money(var_limit),
+                 "Usage": net_var / var_limit if var_limit else np.inf, "Status": risk.rag(net_var / var_limit if var_limit else np.inf)},
+                {"Limit": "Worst stress loss", "Current": money(worst_stress), "Limit value": money(stress_limit),
+                 "Usage": worst_stress / stress_limit if stress_limit else np.inf,
+                 "Status": risk.rag(worst_stress / stress_limit if stress_limit else np.inf)},
+                {"Limit": "Margin need (IM + LaR)", "Current": money(im + lar), "Limit value": money(liquidity),
+                 "Usage": (im + lar) / liquidity if liquidity else np.inf,
+                 "Status": risk.rag((im + lar) / liquidity if liquidity else np.inf)},
+                {"Limit": "Hedge ratio in policy band", "Current": f"{hedge_ratio:.0%}", "Limit value": f"{lo:.0%}–{hi:.0%}",
+                 "Usage": np.nan, "Status": hr_status},
+            ])
+            limits["Status"] = limits["Status"].map(RAG_ICON)
+            st.dataframe(limits, hide_index=True, width="stretch", column_config={
+                "Usage": st.column_config.ProgressColumn(format="percent", min_value=0, max_value=1.5)})
+            st.caption("🟢 under 80% of limit · 🟡 80–100% · 🔴 breached. Hedge ratio: amber within 5 pp of the band. "
+                       "Change limits under *Fine-tune → Limits & liquidity* in the sidebar.")
+
+            corr = log_returns(window_px[["jet"] + PROXIES]).corr()
+            names = [LABELS[c] for c in corr.columns]
+            fig = go.Figure(go.Heatmap(
+                z=corr.values, x=names, y=names, zmin=-1, zmax=1, zmid=0,
+                colorscale=[[0, "#d03b3b"], [0.5, "#f0efec"], [1, "#256abf"]],
+                text=np.round(corr.values, 2), texttemplate="%{text}", hovertemplate="%{y} vs %{x}: %{z:.2f}<extra></extra>",
+                xgap=2, ygap=2, showscale=False))
+            style(fig, height=300, unified=False)
+            fig.update_yaxes(autorange="reversed", gridcolor=None)
+            chart(st, fig, f"Correlation of daily returns ({lookback} lookback)")
+
+        st.subheader("VaR backtest (Kupiec test)")
+        st.caption("Would yesterday's VaR model have held up? A 95% VaR should be breached on about 1 day in 20.")
+        bt_method = st.radio("VaR model to backtest", risk.BACKTEST_METHODS, horizontal=True,
+                             help="Historical uses the last 250 days equally; EWMA weights recent days most, "
+                                  "so it reacts faster when volatility jumps.")
+        bt, kp = risk.backtest(pos, prices_gal, alpha, method=bt_method)
+        other = next(m for m in risk.BACKTEST_METHODS if m != bt_method)
+        _, kp_other = risk.backtest(pos, prices_gal, alpha, method=other)
+        verdict = "Green" if kp["p_value"] > 0.05 else ("Amber" if kp["p_value"] > 0.01 else "Red")
+        k1, k2, k3, k4 = st.columns(4)
+        card(k1, "Days VaR was breached", f"{kp['exceptions']} / {kp['n']}", f"expected about {kp['expected']:.0f}")
+        card(k2, "Kupiec LR statistic", f"{kp['LR']:.2f}", "higher = worse fit")
+        card(k3, "p-value", f"{kp['p_value']:.3f}", "below 0.05 = reject the model")
+        card(k4, "Model status", RAG_ICON[verdict], "rejected at 5%" if kp["p_value"] <= 0.05 else "not rejected")
         fig = go.Figure()
-        fig.add_scatter(x=mc["move"], y=mc["collateral_call"] / 1e6, name="Collateral call",
-                        line=dict(color=CRIT, width=2), fill="tozeroy", fillcolor="rgba(208,59,59,0.10)",
-                        hovertemplate="$%{y:.1f}M")
-        fig.add_scatter(x=mc["move"], y=(mc["collateral_call"] + im) / 1e6, name="Call + initial margin",
-                        line=dict(color=MUTED, width=2, dash="dash"), hovertemplate="$%{y:.1f}M")
-        fig.add_hline(y=liquidity / 1e6, line=dict(color=COLORS["jet"], width=1, dash="dot"),
-                      annotation_text=f"cash available {money(liquidity)}", annotation_position="top left")
-        style(fig, height=360, xtitle=f"{LABELS[underlying]} move", ytitle="$M")
-        fig.update_xaxes(tickformat="+.0%")
-        chart(st, fig, f"Cash needed as {LABELS[underlying]} moves",
-              f"Collateral is called when prices **fall** and the hedge book (swaps, sold puts) loses more than the "
-              f"{money(csa_threshold)} CSA threshold. LaR = {alpha:.0%} quantile of {hz} collateral calls = {money(lar)}.")
-
-    with right:
-        st.subheader("Limit monitor")
-        lo, hi = policy_band[0] / 100, policy_band[1] / 100
-        hr_dist = max(lo - hedge_ratio, hedge_ratio - hi, 0.0)
-        hr_status = "Green" if hr_dist == 0 else ("Amber" if hr_dist <= 0.05 else "Red")
-        limits = pd.DataFrame([
-            {"Limit": f"Net VaR ({alpha:.0%}, {hz})", "Current": money(net_var), "Limit value": money(var_limit),
-             "Usage": net_var / var_limit if var_limit else np.inf, "Status": risk.rag(net_var / var_limit if var_limit else np.inf)},
-            {"Limit": "Worst stress loss", "Current": money(worst_stress), "Limit value": money(stress_limit),
-             "Usage": worst_stress / stress_limit if stress_limit else np.inf,
-             "Status": risk.rag(worst_stress / stress_limit if stress_limit else np.inf)},
-            {"Limit": "Margin need (IM + LaR)", "Current": money(im + lar), "Limit value": money(liquidity),
-             "Usage": (im + lar) / liquidity if liquidity else np.inf,
-             "Status": risk.rag((im + lar) / liquidity if liquidity else np.inf)},
-            {"Limit": "Hedge ratio in policy band", "Current": f"{hedge_ratio:.0%}", "Limit value": f"{lo:.0%}–{hi:.0%}",
-             "Usage": np.nan, "Status": hr_status},
-        ])
-        limits["Status"] = limits["Status"].map(RAG_ICON)
-        st.dataframe(limits, hide_index=True, width="stretch", column_config={
-            "Usage": st.column_config.ProgressColumn(format="percent", min_value=0, max_value=1.5)})
-        st.caption("🟢 under 80% of limit · 🟡 80–100% · 🔴 breached. Hedge ratio: amber within 5 pp of the band. "
-                   "Change limits under *Fine-tune → Limits & liquidity* in the sidebar.")
-
-        corr = log_returns(window_px[["jet"] + PROXIES]).corr()
-        names = [LABELS[c] for c in corr.columns]
-        fig = go.Figure(go.Heatmap(
-            z=corr.values, x=names, y=names, zmin=-1, zmax=1, zmid=0,
-            colorscale=[[0, "#d03b3b"], [0.5, "#f0efec"], [1, "#256abf"]],
-            text=np.round(corr.values, 2), texttemplate="%{text}", hovertemplate="%{y} vs %{x}: %{z:.2f}<extra></extra>",
-            xgap=2, ygap=2, showscale=False))
-        style(fig, height=300, unified=False)
-        fig.update_yaxes(autorange="reversed", gridcolor=None)
-        chart(st, fig, f"Correlation of daily returns ({lookback} lookback)")
-
-    st.subheader("VaR backtest (Kupiec test)")
-    st.caption("Would yesterday's VaR model have held up? A 95% VaR should be breached on about 1 day in 20.")
-    bt_method = st.radio("VaR model to backtest", risk.BACKTEST_METHODS, horizontal=True,
-                         help="Historical uses the last 250 days equally; EWMA weights recent days most, "
-                              "so it reacts faster when volatility jumps.")
-    bt, kp = risk.backtest(pos, prices_gal, alpha, method=bt_method)
-    other = next(m for m in risk.BACKTEST_METHODS if m != bt_method)
-    _, kp_other = risk.backtest(pos, prices_gal, alpha, method=other)
-    verdict = "Green" if kp["p_value"] > 0.05 else ("Amber" if kp["p_value"] > 0.01 else "Red")
-    k1, k2, k3, k4 = st.columns(4)
-    card(k1, "Days VaR was breached", f"{kp['exceptions']} / {kp['n']}", f"expected about {kp['expected']:.0f}")
-    card(k2, "Kupiec LR statistic", f"{kp['LR']:.2f}", "higher = worse fit")
-    card(k3, "p-value", f"{kp['p_value']:.3f}", "below 0.05 = reject the model")
-    card(k4, "Model status", RAG_ICON[verdict], "rejected at 5%" if kp["p_value"] <= 0.05 else "not rejected")
-    fig = go.Figure()
-    fig.add_bar(x=bt.index, y=bt["pnl"] / 1e6, name="Daily P&L (net, delta-equiv.)", marker_color=MUTED,
-                hovertemplate="$%{y:.2f}M")
-    fig.add_scatter(x=bt.index, y=-bt["var"] / 1e6, name=f"−VaR {alpha:.0%} ({bt_method})",
-                    line=dict(color=COLORS["jet"], width=2), hovertemplate="$%{y:.2f}M")
-    ex = bt[bt["exception"]]
-    fig.add_scatter(x=ex.index, y=ex["pnl"] / 1e6, mode="markers", name="Breach",
-                    marker=dict(color=CRIT, size=9, symbol="x"), hovertemplate="$%{y:.2f}M")
-    style(fig, height=360, ytitle="$M")
-    chart(st, fig, "Last 500 days: realised P&L vs prior-day 1-day VaR")
-    st.info(f"**Compare:** {other} gives {kp_other['exceptions']} breaches out of {kp_other['n']} "
-            f"(expected about {kp_other['expected']:.0f}, Kupiec p = {kp_other['p_value']:.3f}). A model that weights "
-            "all 250 days equally is slow to notice when markets become more volatile, so it under-states risk "
-            "just after a shock.")
+        fig.add_bar(x=bt.index, y=bt["pnl"] / 1e6, name="Daily P&L (net, delta-equiv.)", marker_color=MUTED,
+                    hovertemplate="$%{y:.2f}M")
+        fig.add_scatter(x=bt.index, y=-bt["var"] / 1e6, name=f"−VaR {alpha:.0%} ({bt_method})",
+                        line=dict(color=COLORS["jet"], width=2), hovertemplate="$%{y:.2f}M")
+        ex = bt[bt["exception"]]
+        fig.add_scatter(x=ex.index, y=ex["pnl"] / 1e6, mode="markers", name="Breach",
+                        marker=dict(color=CRIT, size=9, symbol="x"), hovertemplate="$%{y:.2f}M")
+        style(fig, height=360, ytitle="$M")
+        chart(st, fig, "Last 500 days: realised P&L vs prior-day 1-day VaR")
+        st.info(f"**Compare:** {other} gives {kp_other['exceptions']} breaches out of {kp_other['n']} "
+                f"(expected about {kp_other['expected']:.0f}, Kupiec p = {kp_other['p_value']:.3f}). A model that weights "
+                "all 250 days equally is slow to notice when markets become more volatile, so it under-states risk "
+                "just after a shock.")
 
 # ====================================================================== TAB 4
 with tab4:

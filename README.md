@@ -15,8 +15,9 @@ run.bat            # Windows
 It always uses the project's own `.venv`, so an older Streamlit from Anaconda or a global install can't get in the
 way. Tests: `.venv/bin/python -m pytest` (Windows: `.venv\Scripts\python -m pytest`).
 
-If live downloads fail (no internet, rate limits), the app automatically uses `data/sample_prices.csv`;
-you can also switch "Download live data" off in the sidebar.
+By default the app uses the dated snapshot in `data/sample_prices.csv`, so every run shows the same numbers.
+Switch "Download live data" on in the sidebar for the latest FRED / Yahoo Finance prices; if the download
+fails, the app falls back to the snapshot.
 
 ## Deploy (Streamlit Community Cloud)
 
@@ -49,7 +50,8 @@ to `app.py`, and deploy. The resulting `*.streamlit.app` URL is the app link.
 | `education.py` | Learn-tab text and worked-example helpers |
 | `.streamlit/config.toml` | Colour theme |
 | `run.sh` / `run.bat` | One-command launchers |
-| `tests/` | Unit tests |
+| `tests/` | Unit tests, including Hull's Black-76 example and a hand-worked collar |
+| `AI_LOG.md` | How AI was used, what the review found, what was fixed |
 
 Refresh the bundled fallback CSV with `python data.py`.
 
@@ -57,6 +59,7 @@ Refresh the bundled fallback CSV with `python data.py`.
 
 - Jet and heating oil are quoted in $/gal, crude in $/bbl; everything is converted to $/gal internally (42 gal = 1 bbl).
 - The airline is short fuel: P&L of the unhedged exposure is −volume × Δjet.
+- Margin follows the hedge book's value: collateral is called only when the book is a liability beyond the CSA threshold, and initial margin is charged only on swaps and sold options. A bought cap never posts margin.
 - The front-month futures price stands in for the forward; one flat implied vol for all strikes (no skew).
 - Hedge ratios use $/gal price changes (weekly by default to avoid spot vs settlement timing mismatch).
 - Stress tests are instantaneous; custom shocks move the hedge underlying and keep today's basis plus a crack shock.

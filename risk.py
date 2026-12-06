@@ -163,22 +163,38 @@ def stress_table(pos: Position, prices_gal: pd.DataFrame, custom: list[dict], cs
             "Unhedged P&L": float(p["Unhedged exposure"]),
             "Hedge P&L": hedge,
             "Net P&L": float(p["Net position"]),
-            "Collateral call": collateral_call(hedge, csa_threshold),
+            "Collateral call": collateral_call(hedge, csa_threshold, pos.mtm()),
         })
     return pd.DataFrame(rows)
 
 
 # ------------------------------------------------------ margin / liquidity
-def collateral_call(hedge_pnl, threshold: float):
-    """Variation margin posted when the hedge book's loss exceeds the CSA threshold."""
-    return np.maximum(-np.asarray(hedge_pnl, float) - threshold, 0.0)
+def collateral_call(hedge_pnl, threshold: float, mtm0: float = 0.0):
+    """Variation margin the airline posts after a move: the amount by which the hedge book is a
+    liability to the airline (MTM after the move = mtm0 + hedge_pnl, negative = the airline owes)
+    beyond the CSA threshold.
+
+    Margin follows the book's VALUE, not its P&L: a book of bought options is never worth less
+    than zero, so its owner never posts collateral, however much the options lose.
+    """
+    mtm1 = mtm0 + np.asarray(hedge_pnl, float)
+    return np.maximum(-mtm1 - threshold, 0.0)
 
 
-def liquidity_at_risk(hedge_pnl_samples: np.ndarray, threshold: float, alpha: float) -> float:
-    return float(np.quantile(collateral_call(hedge_pnl_samples, threshold), alpha))
+def liquidity_at_risk(hedge_pnl_samples: np.ndarray, threshold: float, alpha: float, mtm0: float = 0.0) -> float:
+    return float(np.quantile(collateral_call(hedge_pnl_samples, threshold, mtm0), alpha))
+
+
+def has_obligation(legs) -> bool:
+    """True if the airline can end up owing money on the book (a swap or a sold option)."""
+    return any(l.kind == "swap" or l.position < 0 for l in legs)
 
 
 def initial_margin(pos: Position, im_pct: float) -> float:
+    """Initial margin as a share of hedge notional, charged only if the book has a swap or a sold
+    option. A buyer of options pays the premium upfront and posts no margin."""
+    if not has_obligation(pos.legs):
+        return 0.0
     return float(im_pct * pos.hedge_gal * pos.und0)
 
 
@@ -187,7 +203,8 @@ def margin_curve(pos: Position, threshold: float, moves=np.linspace(-0.6, 0.6, 1
     und1 = pos.und0 * (1 + moves)
     jet1 = und1 + (pos.jet0 - pos.und0)
     hedge = pos.pnl(jet1, und1, 0.0)["Hedge book"]
-    return pd.DataFrame({"move": moves, "hedge_pnl": hedge, "collateral_call": collateral_call(hedge, threshold)})
+    return pd.DataFrame({"move": moves, "hedge_pnl": hedge,
+                         "collateral_call": collateral_call(hedge, threshold, pos.mtm())})
 
 
 # ------------------------------------------------------------------- limits
