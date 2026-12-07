@@ -2,6 +2,8 @@
 
 A Streamlit app for analysing airline jet fuel hedges: payoff design, proxy (basis) risk, and VaR.
 
+**Live app:** https://torib844-jet-fuel-hedging-lab-app-5nbelm.streamlit.app
+
 ## Run locally
 
 Needs Python 3.10–3.13. From the project folder, one command does everything (creates `.venv`, installs the
@@ -26,17 +28,13 @@ to `app.py`, and deploy. The resulting `*.streamlit.app` URL is the app link.
 
 ## Tabs
 
-1. **Payoff Builder** — swap, call (cap), collar, three-way collar on jet fuel or a proxy (heating oil, Brent, WTI).
-   Black-76 premiums and Greeks, net fuel cost vs spot, breakevens, effective cap/floor, delta-hedged % of exposure.
-2. **Proxy Analyzer** — jet vs Brent / WTI / heating oil: rolling correlation, regression R²,
-   minimum-variance hedge ratio h* = ρ·σ_jet/σ_proxy, contracts needed, the classic 80–125% hedge-accounting
-   effectiveness test, basis chart with 2008 / 2020 / 2022 shaded.
-3. **Risk & VaR** — Historical, Parametric (delta-normal) and Monte Carlo (Cholesky) VaR + Expected Shortfall for the
-   unhedged exposure, the hedge book and the net position; stress tests; margin / liquidity-at-risk;
-   RAG limit monitor; Kupiec backtest comparing 250-day historical vs EWMA (λ = 0.94) VaR; correlation heatmap.
-4. **Learn** — plain-English guide for students: every concept in the app, a live worked example, a summary of the
-   hedge currently set in the sidebar, real airline cases (Southwest, 2008, 2020 over-hedging, 2022 crack spike,
-   Metallgesellschaft) and a glossary.
+**Payoff Builder** — Design a hedge structure (swap, call cap, collar, or three-way collar) and see the net fuel cost vs. spot price. Uses Black-76 pricing for option premiums and Greeks (delta, gamma, vega), and shows breakevens and the effective cap/floor on your exposure.
+
+**Proxy Analyzer** — Jet fuel has no liquid futures market, so airlines hedge with proxies: Brent, WTI, or heating oil. This tab shows rolling correlation, R², and the minimum-variance hedge ratio (h* = ρ·σ_jet/σ_proxy) for each proxy, plus contracts needed and a basis chart with 2008, 2020, and 2022 highlighted.
+
+**Risk & VaR** — Compare three VaR methods side by side (Historical, Parametric delta-normal, and Monte Carlo via Cholesky) for the unhedged exposure, hedge book, and net position. Includes stress tests, margin/liquidity-at-risk, a RAG limit monitor, and a Kupiec backtest.
+
+**Learn** — Plain-English explanations of every concept in the app, a live worked example based on the current sidebar settings, real airline case studies (Southwest, 2008 crash, 2020 over-hedging, 2022 crack spike), and a glossary.
 
 ## Layout
 
