@@ -2,6 +2,8 @@
 
 A Streamlit app for analysing airline jet fuel hedges: payoff design, proxy (basis) risk, and VaR.
 
+**Live app:** https://torib844-jet-fuel-hedging-lab-app-5nbelm.streamlit.app
+
 ## Run locally
 
 Needs Python 3.10–3.13. From the project folder, one command does everything (creates `.venv`, installs the
