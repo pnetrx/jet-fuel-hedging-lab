@@ -1,10 +1,13 @@
-"""Price data loading: FRED jet fuel + yfinance proxies, with CSV and synthetic fallbacks.
+"""Price data loading: U.S. EIA daily spot prices via FRED, with CSV and synthetic fallbacks.
 
-All loaders return a DataFrame indexed by date with columns in NATIVE units:
+All loaders return a DataFrame indexed by date with columns in NATIVE units (EIA data, public domain):
     jet          $/gal   (U.S. Gulf Coast kerosene-type jet fuel spot, FRED DJFUELUSGULF)
-    brent        $/bbl   (ICE Brent front month, BZ=F)
-    wti          $/bbl   (NYMEX WTI front month, CL=F)
-    heating_oil  $/gal   (NYMEX ULSD / heating oil front month, HO=F)
+    brent        $/bbl   (Europe Brent spot, FOB, FRED DCOILBRENTEU)
+    wti          $/bbl   (WTI Cushing spot, FRED DCOILWTICO)
+    heating_oil  $/gal   (New York Harbor ultra-low-sulfur No. 2 diesel spot, FRED DDFUELNYH;
+                          the grade the NYMEX heating oil / ULSD futures contract delivers)
+
+These are spot prices. The app uses them in place of front-month futures prices (an assumption).
 
 Use `to_per_gallon` to convert everything to $/gal before mixing series.
 """
@@ -17,13 +20,14 @@ import numpy as np
 import pandas as pd
 
 GAL_PER_BBL = 42.0
-SAMPLE_CSV = Path(__file__).parent / "data" / "sample_prices.csv"
+SAMPLE_CSV = Path(__file__).parent / "data" / "fred_2026-12-08.csv"
 
 COLUMNS = ["jet", "brent", "wti", "heating_oil"]
 LABELS = {"jet": "Jet fuel (USGC)", "brent": "Brent", "wti": "WTI", "heating_oil": "Heating oil (ULSD)"}
 NATIVE_UNITS = {"jet": "$/gal", "brent": "$/bbl", "wti": "$/bbl", "heating_oil": "$/gal"}
-YF_TICKERS = {"brent": "BZ=F", "wti": "CL=F", "heating_oil": "HO=F"}
-FRED_JET = "DJFUELUSGULF"
+FRED_SERIES = {"jet": "DJFUELUSGULF", "brent": "DCOILBRENTEU", "wti": "DCOILWTICO", "heating_oil": "DDFUELNYH"}
+FRED_JET = FRED_SERIES["jet"]
+SNAPSHOT_START = "2007-07-30"
 # Exchange contract sizes, in gallons (1,000 bbl for crude, 42,000 gal for HO).
 CONTRACT_GAL = {"brent": 42_000.0, "wti": 42_000.0, "heating_oil": 42_000.0, "jet": 42_000.0}
 
@@ -61,14 +65,9 @@ def fetch_fred(series_id: str, timeout: float = 20.0) -> pd.Series:
     return s.dropna().rename(series_id)
 
 
-def fetch_live(start: str = "2005-01-01") -> pd.DataFrame:
-    import yfinance as yf
-
-    jet = fetch_fred(FRED_JET).rename("jet")
-    raw = yf.download(list(YF_TICKERS.values()), start=start, progress=False, auto_adjust=False)
-    closes = raw["Close"].rename(columns={v: k for k, v in YF_TICKERS.items()})
-    closes.index = pd.to_datetime(closes.index).tz_localize(None)
-    df = pd.concat([jet, closes], axis=1, join="inner")[COLUMNS]
+def fetch_live(start: str = SNAPSHOT_START) -> pd.DataFrame:
+    """All four EIA spot series from FRED, on dates where every series has a price (native units)."""
+    df = pd.concat({col: fetch_fred(sid) for col, sid in FRED_SERIES.items()}, axis=1, join="inner")[COLUMNS]
     df = df[df.index >= start].dropna()
     if len(df) < 500:
         raise ValueError(f"Too little live data ({len(df)} rows)")
@@ -140,13 +139,13 @@ def load_prices(prefer_live: bool = True, csv_path: Path = SAMPLE_CSV) -> tuple[
     errors = []
     if prefer_live:
         try:
-            return fetch_live(), "Live: FRED (jet) + yfinance (BZ=F, CL=F, HO=F)"
+            return fetch_live(), "Live: EIA spot prices via FRED"
         except Exception as exc:  # network, schema or rate-limit failures
             errors.append(f"live: {exc}")
     if csv_path.exists():
         try:
             df = pd.read_csv(csv_path, index_col=0, parse_dates=True)[COLUMNS].dropna()
-            return df, f"Bundled sample CSV (snapshot to {df.index[-1]:%Y-%m-%d})"
+            return df, f"Bundled EIA snapshot {csv_path.name} (prices to {df.index[-1]:%Y-%m-%d})"
         except Exception as exc:
             errors.append(f"csv: {exc}")
     why = "live download and bundled CSV both unavailable" if prefer_live else "bundled CSV missing or unreadable"
@@ -159,9 +158,11 @@ def non_positive_prices(prices: pd.DataFrame) -> list[tuple[pd.Timestamp, str, f
     return [(d, c, float(v)) for (d, c), v in bad.items()]
 
 
-def snapshot_to_csv(path: Path = SAMPLE_CSV) -> Path:
-    """Save the current live data as the bundled fallback CSV."""
+def snapshot_to_csv(path: Path | None = None) -> Path:
+    """Save the current live data as a dated snapshot, data/fred_<today>.csv (point SAMPLE_CSV at it)."""
     df = fetch_live()
+    df.index.name = None
+    path = path or Path(__file__).parent / "data" / f"fred_{pd.Timestamp.today():%Y-%m-%d}.csv"
     path.parent.mkdir(parents=True, exist_ok=True)
     df.round(4).to_csv(path)
     return path
