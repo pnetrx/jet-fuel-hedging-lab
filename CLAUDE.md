@@ -1,3 +1,8 @@
+@AGENTS.md
+
+> Claude Code reads this file; other agents read `AGENTS.md`. The team rules live in AGENTS.md
+> (imported above) and the grading criteria in RUBRIC.md. This file keeps the original project brief.
+
 # Jet Fuel Hedging App — Project Brief
 
 ## Goal

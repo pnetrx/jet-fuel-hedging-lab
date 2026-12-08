@@ -1,46 +1,72 @@
 # AI log
 
-How we used AI on this app, what a reviewer found, what we changed, and how we checked it.
-A second agent's opinion is not proof: every fix below has a test or a hand check.
+Three records in one file: how we used AI, what the critic found, and our examiner practice. Add
+rows as we go; the rubric (criterion 5) looks for this file.
 
-| Date | Tool / agent | What we asked | What it found or did | How we verified |
+## 1. AI use
+One row per meaningful use. It also shows which parts we need to be able to explain at the demo.
+
+| Date | Who | Tool and model | What we asked | What we kept or changed | How we checked it |
+|---|---|---|---|---|---|
+| _team to add_ | | | Building the app (commit f3cb181) and the Learn tab (commit 9dccce7) | | |
+| 2026-12-06 | | Claude Code, Claude Opus 5.5 | Review the app against the course slides; suggest simplifications; criticise it | Kept all findings (section 2, rows R1–R10). Asked it to fix R1–R4 (commit 8abd74c): margin on bought options, textbook and hand-calculated tests, CSV snapshot as default, collapsed advanced sections, plain-English summary on Tab 1 | pytest 44 → 52 passed; ran all four hedge structures in the app; a bought cap shows \$0 margin |
+| 2026-12-08 | | Claude Code, Claude Opus 5.5 | Play a critic: problem, demo story, verification | Kept as `CRITIC_LOG.md` (commit 4480c6b); findings in section 2, rows C1–C9 | Hand checks of the demo cap (\$4.317), floor (\$3.317) and 2022 unhedged loss (≈\$85.5M) |
+| 2026-12-08 | | Claude Code, Claude Opus 5.5 | Bring in the course template: agents, skill, rubric, test workflow, AI_LOG format, README sections | Added `.github/agents/`, `.agents/skills/`, `RUBRIC.md`, `AGENTS.md`, `PLAN.md`, `.github/workflows/tests.yml`, `docs/`; restructured this file and the README; flagged the Hull reference as unconfirmed | pytest; team to review the README wording |
+
+## 2. Critic review
+Run the critic agent in a **new chat session**, before each milestone and before the demo. Log every
+finding, including the ones we decide not to fix, and say why. Check each finding ourselves: a
+second agent's opinion is not proof.
+
+**Important:** rows R1–R10 and C1–C9 come from Claude Code reviews in the **same session that also
+edited the code**, so they are not the fresh-session critic review the rubric asks for. They are
+logged here as AI assistance. The official critic run (`.github/agents/critic.agent.md`, new session)
+is still to do; add its findings below with the commit reviewed.
+
+| ID | Date | Commit reviewed | Finding | Severity | What we did | Test added |
+|---|---|---|---|---|---|---|
+| R1 | 2026-12-06 | 93df391 | A bought cap was charged initial margin (≈\$3.0M) and collateral calls (up to ≈\$3.6M); an option buyer never posts collateral | high | Fixed in 8abd74c: collateral follows the book's value; initial margin only for swaps and sold options | `test_bought_cap_never_posts_margin`, `test_collar_posts_margin_when_prices_fall`, `test_collateral_follows_book_value_not_pnl` |
+| R2 | 2026-12-06 | 93df391 | No test against an independently established number | high | Added a Black-76 textbook test and a hand-worked collar. **The Hull value (1.12) came from the AI's memory and must be confirmed by the team in the textbook** | `test_black76_matches_hull_textbook_example` (unconfirmed source), `test_collar_hand_calculation*` |
+| R3 | 2026-12-06 | 93df391 | Live download on by default, so demo numbers could change | med | Fixed in 8abd74c: dated CSV is the default | — |
+| R4 | 2026-12-06 | 93df391 | Too much on screen for a student audience (37 inputs, 29 metric boxes, 13 charts) | med | Fixed in 8abd74c: summary first on Tab 1; Greeks, one-proxy deep dive and advanced risk tools collapsed | — (checked by running every tab) |
+| R5 | 2026-12-06 | 93df391 | Options up to 24 months priced off the front-month futures | med | Not fixed; stated as a limitation in README | — |
+| R6 | 2026-12-06 | 93df391 | Monte Carlo and Parametric VaR share the same normal assumptions, so their agreement proves little | med | Not fixed; stated as a limitation | — |
+| R7 | 2026-12-06 | 93df391 | "80–125% test" label: the code runs the regression test (R² ≥ 0.80, slope 0.80–1.25) | low | Not fixed yet | — |
+| R8 | 2026-12-06 | 93df391 | Kupiec backtest checks a 1-day delta VaR, not the headline 10-day Monte Carlo VaR | low | Not fixed; stated as a limitation | — |
+| R9 | 2026-12-06 | 93df391 | Two different "contracts needed" numbers (Tab 2 uses h*, Tab 1 uses delta) | low | Not fixed; explain in the demo | — |
+| R10 | 2026-12-06 | 93df391 | "today" chart label overlapped the legend | low | Fixed in 8abd74c | — |
+| C1 | 2026-12-08 | d9fba06 | Margin headroom card (+\$21.96M) contradicts the 2008 stress row (\$28.4M collateral call vs \$25M cash) | high | Not fixed yet; explain in the demo | — |
+| C2 | 2026-12-08 | d9fba06 | h*, R² and correlation are not checked outside the app | high | Open: team to check in Excel (SLOPE, RSQ, CORREL on weekly changes) | — |
+| C3 | 2026-12-08 | d9fba06 | Data snapshot not checked against its source; contains futures-roll jumps (heating oil "moved" 19.7% on 2015-03-02) | high | Open: check rows against FRED; stated as a limitation | — |
+| C4 | 2026-12-08 | d9fba06 | Default implied vol 59% (trailing realised, inflated by roll jumps) likely overstates premiums | med | Not fixed; stated as a limitation | — |
+| C5 | 2026-12-08 | d9fba06 | No VaR number checked against an independent calculation | med | Open | — |
+| C6 | 2026-12-08 | d9fba06 | Default "collar" costs \$2.27M upfront; collars are usually near zero-cost | med | Not fixed; explain in the demo | — |
+| C7 | 2026-12-08 | d9fba06 | Problem not stated as one question on screen | med | README now states the question; demo opens with it | — |
+| C8 | 2026-12-08 | d9fba06 | Strikes, charts and basis in three different units | med | Not fixed; the Tab 1 summary translates to jet | — |
+| C9 | 2026-12-08 | d9fba06 | Jargon in the header row before it is explained | low | Not fixed | — |
+
+Details, evidence and demo mitigants for C1–C9: [`CRITIC_LOG.md`](CRITIC_LOG.md).
+
+## 3. Examiner practice
+Before the demo, run the examiner agent with `RUBRIC.md` and paste its report here. Practice scores
+do not determine grades.
+
+- Date and commit reviewed:
+- Team members (3-5), GitHub usernames, and own-commit links:
+- Evidence inspected and evidence it could not see:
+
+| Criterion | Level | Maximum | Awarded | Evidence and next step |
 |---|---|---|---|---|
-| _add earlier entries_ | | Building the app and the Learn tab | | |
-| 2026-12-06 | Claude Code (review session, fresh context) | Review the app against the course rubric; find ways to simplify it for a student audience; criticise it | See findings below | See findings below |
-| 2026-12-08 | Claude Code (critic role) | Criticise the app: problem, demo story, verification | Full findings in [CRITIC_LOG.md](CRITIC_LOG.md): margin card contradicts the 2008 stress row; proxy statistics not checked outside the app; roll jumps in the data | Hand checks of the demo cap/floor and 2022 loss; open items listed with mitigants |
+| 1. Finance | | 25 | | |
+| 2. Verification | | 25 | | |
+| 3. Working app | | 10 | | |
+| 4. Data and privacy | | 10 | | |
+| 5. Agent supervision | | 10 | | |
+| 6. Group presentation and demo (practice) | | 15 | | |
 
-## Review findings, 2026-12-06
+| Student | GitHub username | Own-account commit link | Criterion 7 (5 or 0) |
+|---|---|---|---|
+| | | | |
 
-### Fixed
-
-1. **Bought options were charged margin (bug).** With a "Call (cap)" the app charged initial margin
-   (about $3.0M) and collateral calls (up to about $3.6M) when prices fell. An option buyer pays the
-   premium upfront and never posts collateral.
-   *Fix:* `risk.collateral_call` now follows the hedge book's value after the move
-   (today's MTM + P&L), not its P&L, so a book that can never be a liability never posts collateral.
-   `risk.initial_margin` is zero unless the book has a swap or a sold option (`risk.has_obligation`).
-   *Verified:* `test_bought_cap_never_posts_margin`, `test_collar_posts_margin_when_prices_fall`,
-   `test_collateral_follows_book_value_not_pnl`; in the app, a cap now shows IM $0 and LaR $0.
-2. **No test against an independent number.** Tests checked internal consistency
-   (put-call parity, finite-difference Greeks) but not a textbook value.
-   *Fix:* `test_black76_matches_hull_textbook_example` (Hull's Black's-model crude oil example:
-   F = K = 20, T = 4 months, r = 9%, sigma = 25%, put = 1.12) and a hand-worked collar table
-   (`test_collar_hand_calculation`, `test_collar_hand_calculation_cap_and_floor`).
-3. **Numbers could change between rehearsal and demo.** Live download was on by default.
-   *Fix:* the dated CSV snapshot is now the default; live data is opt-in in the sidebar.
-4. **Too much on screen for a student audience** (37 inputs, 29 metric boxes, 13 charts).
-   *Fix:* a plain-English summary of the current hedge now opens Tab 1; the Greeks table,
-   the single-proxy deep dive (Tab 2) and margin / limits / correlations / backtest (Tab 3) are in
-   expanders. Also moved the "today" chart label off the legend.
-
-### Not fixed yet: say these out loud in the demo, or fix them
-
-- Options up to 24 months are priced off the **front-month** futures price and one year of realised
-  vol, not a matching forward and implied vol.
-- **Monte Carlo VaR uses the same normal distribution and covariance as Parametric**, so for a swap
-  the two agree by construction; they are not independent checks. Historical is the different one.
-- The column labelled **"80–125% test"** runs the regression test (R² ≥ 0.80, slope 0.80–1.25);
-  "80–125%" usually names the dollar-offset test.
-- The **Kupiec backtest** checks a 1-day, delta-only VaR, not the 10-day Monte Carlo VaR in the headline.
-- **Contracts needed** on Tab 2 is h* × hedged gallons; the "delta-hedged" contracts on Tab 1 use
-  option delta. They answer different questions and will differ.
+Use the level conversion in `RUBRIC.md`. Mark evidence the examiner could not see "not assessed",
+and report a complete total only when every criterion is assessed.
