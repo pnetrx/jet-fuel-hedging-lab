@@ -20,6 +20,7 @@ One row per meaningful use. It also shows which parts we need to be able to expl
 | 2026-12-08 | Tori | Claude Code, Claude Opus 5.5 | Check the data snapshot against the team's FRED download and a Yahoo Finance Brent screenshot | Kept; Claude compared every overlapping date and added sample values as a test; FRED file not committed (its terms say it may be copyrighted) | Jet: all 1,239 dates 2021-12-01 to 2026-11-17 equal FRED DJFUELUSGULF exactly; Brent: 18 closes (Feb–Mar 2026) equal BZ=F; pytest 75 passed |
 | 2026-12-08 | | Claude Code, Claude Opus 5.5 | Replace the Yahoo Finance prices with public-domain data | Switched Brent, WTI and heating oil to EIA spot prices via FRED (DCOILBRENTEU, DCOILWTICO, DDFUELNYH); new snapshot data/fred_2026-12-08.csv; old Yahoo file removed; README states spot is used in place of futures | Jet column identical to the old file on all shared dates; pytest 71 passed; app run headless with defaults; Excel check to be redone on the new data |
 | 2026-12-08 | | Claude Code, Claude Opus 5.5 | Remove yfinance from requirements.txt (team approved) | Removed; app loads all prices from FRED | No remaining yfinance imports; pytest 71 passed |
+| 2026-12-08 | | Claude Code, Claude Opus 5.5 | Turn the team's Excel check on the new EIA data into a test | Kept | Team's Excel SLOPE/RSQ/CORREL on 1,008 weekly changes = 0.805505 / 0.529582 / 0.727724, equal to the app to 9 decimals; pytest 72 passed |
 
 ## 2. Critic review
 Run the critic agent in a **new chat session**, before each milestone and before the demo. Log every
