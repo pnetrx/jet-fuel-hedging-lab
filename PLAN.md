@@ -14,7 +14,6 @@ closed, critic and examiner run in fresh sessions and logged in AI_LOG.md.
 - 2026-12-08: added the course template's agents, skill, rubric and test workflow.
 
 ## Next steps
-1. Team: confirm the Hull Black-76 reference (put = 1.12) in the textbook and add the page to the test comment.
 2. Team: run the critic in a new session; log and check every finding in AI_LOG.md section 2.
 3. Team: check h*, R² and correlation for heating oil in Excel (SLOPE, RSQ, CORREL on weekly changes); add as a test.
 4. Team: check one row of data/sample_prices.csv against FRED (DJFUELUSGULF).

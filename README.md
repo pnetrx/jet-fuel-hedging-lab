@@ -71,8 +71,8 @@ hedging: basis risk, VaR and Expected Shortfall, crisis stress tests, and margin
 ## Tests
 Run `pytest` (52 tests; also run by GitHub Actions on every push). Independent references:
 - `tests/test_pricing.py`
-  - Black-76 vs Hull's textbook example (F = K = 20, T = 4 months, r = 9%, σ = 25%, put = 1.12).
-    **Unconfirmed: the value came from an AI agent's memory; the team must check it in the textbook.**
+  - Black-76 vs Hull (11th ed., 2021), Example 18.6, p. 387: F = K = 20, T = 4 months, r = 9%,
+    σ = 25%, put = 1.12. The app gives 1.1166.
   - Black-76 vs the at-the-money closed form at r = 0 (7.9656).
   - Hand-worked collar (sold 2.00 put, bought 2.50 call, \$0.05 premium): net cost 2.05 / 2.25 / 2.55
     at spot 1.50 / 2.20 / 3.00; floor 2.05, cap 2.55.
