@@ -100,6 +100,8 @@ def chart(container, fig: go.Figure, title: str, caption: str | None = None):
 
 
 def shade_episodes(fig: go.Figure, index: pd.DatetimeIndex):
+    if len(index) == 0:  # e.g. a sample shorter than the rolling window
+        return
     for name, (start, end) in EPISODES.items():
         if pd.Timestamp(end) < index[0] or pd.Timestamp(start) > index[-1]:
             continue
@@ -542,13 +544,13 @@ with tab3:
             hr_status = "Green" if hr_dist == 0 else ("Amber" if hr_dist <= 0.05 else "Red")
             limits = pd.DataFrame([
                 {"Limit": f"Net VaR ({alpha:.0%}, {hz})", "Current": money(net_var), "Limit value": money(var_limit),
-                 "Usage": net_var / var_limit if var_limit else np.inf, "Status": risk.rag(net_var / var_limit if var_limit else np.inf)},
+                 "Usage": risk.usage(net_var, var_limit), "Status": risk.rag(risk.usage(net_var, var_limit))},
                 {"Limit": "Worst stress loss", "Current": money(worst_stress), "Limit value": money(stress_limit),
-                 "Usage": worst_stress / stress_limit if stress_limit else np.inf,
-                 "Status": risk.rag(worst_stress / stress_limit if stress_limit else np.inf)},
+                 "Usage": risk.usage(worst_stress, stress_limit),
+                 "Status": risk.rag(risk.usage(worst_stress, stress_limit))},
                 {"Limit": "Margin need (IM + LaR)", "Current": money(im + lar), "Limit value": money(liquidity),
-                 "Usage": (im + lar) / liquidity if liquidity else np.inf,
-                 "Status": risk.rag((im + lar) / liquidity if liquidity else np.inf)},
+                 "Usage": risk.usage(im + lar, liquidity),
+                 "Status": risk.rag(risk.usage(im + lar, liquidity))},
                 {"Limit": "Hedge ratio in policy band", "Current": f"{hedge_ratio:.0%}", "Limit value": f"{lo:.0%}–{hi:.0%}",
                  "Usage": np.nan, "Status": hr_status},
             ])

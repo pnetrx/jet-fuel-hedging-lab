@@ -56,8 +56,8 @@ def describe_hedge(structure: str, strikes_gal: list[float], premium: float, hed
     elif structure == "Three-way collar":
         k1, k2, k3 = strikes_gal
         body = (f"You {prem}. Your price is capped at about **${jet(k2) + premium:.2f}/gal** while jet stays below "
-                f"**${jet(k3):.2f}**; above that, protection stops growing and you pay the market price minus "
-                f"${k3 - k2:.2f}. If jet falls below **${jet(k1):.2f}**, your price stops falling at about "
+                f"**${jet(k3):.2f}**; above that, protection stops growing and you pay the market price minus about "
+                f"${k3 - k2 - premium:.2f} (the ${k3 - k2:.2f} spread less the premium). If jet falls below **${jet(k1):.2f}**, your price stops falling at about "
                 f"**${jet(k1) + premium:.2f}/gal**. Cheaper than a collar — and it fails exactly in a price spike.")
     else:
         raise ValueError(f"unknown structure {structure!r}")
