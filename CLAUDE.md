@@ -47,9 +47,11 @@ Build a Streamlit app for jet fuel hedging analysis. Run with `streamlit run app
 - Jet fuel: FRED / EIA U.S. Gulf Coast kerosene-type jet fuel spot price.
 - Proxies via yfinance: BZ=F (Brent), CL=F (WTI), HO=F (heating oil, $/gal).
 - Fall back to a bundled sample CSV or synthetic data if downloads fail.
+- **Update 2026-12-08:** the proxies now come from U.S. EIA spot prices via FRED (DCOILBRENTEU, DCOILWTICO,
+  DDFUELNYH), not yfinance, because Yahoo's terms restrict redistribution. See the README's Data section.
 
 ## Stack and conventions
-- streamlit, pandas, numpy, plotly, scipy, statsmodels, yfinance.
+- streamlit, pandas, numpy, plotly, scipy, statsmodels (yfinance dropped 2026-12-08).
 - Assumptions in the sidebar, modules in `st.tabs`, `@st.cache_data` on data loads.
 - Keep pricing/risk math in separate modules (e.g. `pricing.py`, `risk.py`, `data.py`) with unit tests, and keep `app.py` for UI only.
 - Include `requirements.txt` and a short README.
