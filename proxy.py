@@ -51,6 +51,7 @@ def min_variance_hedge(dS: pd.Series, dF: pd.Series) -> dict:
         "sigma_jet": sig_s,
         "sigma_proxy": sig_f,
         "h_star": rho * sig_s / sig_f,
+        "alpha_ols": float(ols.params.iloc[0]),  # intercept, $/gal per period
         "beta_ols": float(ols.params.iloc[1]),
         "r2": float(ols.rsquared),
         "n_obs": int(len(df)),

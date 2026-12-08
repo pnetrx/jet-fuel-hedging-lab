@@ -14,7 +14,7 @@ import pricing
 import proxy
 import risk
 from data import (CONTRACT_GAL, EPISODES, GAL_PER_BBL, LABELS, NATIVE_UNITS, load_prices, log_returns,
-                  per_gallon_factor, to_per_gallon)
+                  non_positive_prices, per_gallon_factor, to_per_gallon)
 
 st.set_page_config(page_title="Jet Fuel Hedging Lab", page_icon="✈️", layout="wide",
                    initial_sidebar_state="expanded")
@@ -406,7 +406,9 @@ with tab2:
                         marker=dict(color=COLORS[pick], size=8, opacity=0.45, line=dict(width=1, color="white")),
                         customdata=ch.index.strftime("%Y-%m-%d"),
                         hovertemplate="%{customdata}<br>Δproxy %{x:.3f}<br>Δjet %{y:.3f}<extra></extra>")
-        fig.add_scatter(x=xs, y=st_pick["beta_ols"] * xs, name=f"OLS slope {st_pick['beta_ols']:.2f}, R² {st_pick['r2']:.2f}",
+        fig.add_scatter(x=xs, y=st_pick["alpha_ols"] + st_pick["beta_ols"] * xs,
+                        name=f"OLS fit: slope {st_pick['beta_ols']:.2f}, intercept {st_pick['alpha_ols']:+.4f}, "
+                             f"R² {st_pick['r2']:.2f}",
                         line=dict(color=MUTED, width=2), hoverinfo="skip")
         style(fig, height=420, unified=False, xtitle=f"Δ {LABELS[pick]} ($/gal)", ytitle="Δ jet ($/gal)")
         chart(left, fig, f"Δ jet vs Δ {LABELS[pick]} ({freq.lower()}, $/gal)")
@@ -467,6 +469,14 @@ with tab3:
         piv.columns = [f"{a} · {b}" for a, b in piv.columns]
         order = [f"{m} · {meth}" for meth in ["Historical", "Parametric", "Monte Carlo"] for m in ["VaR", "ES"]]
         st.dataframe(piv[order].map(money), width="stretch")
+        dropped = [(d, c, v) for d, c, v in non_positive_prices(window_px[["jet"] + PROXIES])]
+        if dropped:
+            st.warning("Left out of the return calculations: " + "; ".join(
+                f"{LABELS[c]} {v:,.2f} \\$/gal ({v * 42:,.2f} \\$/bbl) on {d:%d %b %Y}" for d, c, v in dropped) +
+                ". Log returns cannot use a price at or below zero, so that day and the next are skipped "
+                "in VaR and the correlation heatmap"
+                + (" for this hedge." if any(c in pos.factors for _, c, _ in dropped) else
+                   " (heatmap only; this hedge's VaR is unaffected)."))
         st.caption("Historical & Monte Carlo use full Black-76 revaluation; Parametric is delta-normal. "
                    f"Lookback: {lookback}. MC: {n_sims:,} correlated paths via Cholesky. "
                    "Big gaps between methods usually mean fat tails or option curvature.")
