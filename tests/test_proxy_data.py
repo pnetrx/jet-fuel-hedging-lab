@@ -59,3 +59,29 @@ def test_hedge_table_has_effectiveness_column():
     g = to_per_gallon(synthetic_prices()).iloc[-1000:]
     t = proxy.hedge_table(g, ["brent", "heating_oil"], hedged_gal=42_000_000)
     assert t["80–125% test (1:1 hedge)"].str.match(r"^(Pass|Fail: )").all()
+
+
+# Examiner practice 2026-12-08 (commit 09a6e71) next steps for criteria 1 and 4.
+def test_min_variance_hedge_recovers_intercept():
+    # Another method: simulated data with a known intercept 0.02 and slope 0.8.
+    rng = np.random.default_rng(5)
+    dF = pd.Series(rng.normal(0, 0.1, 20_000))
+    dS = 0.02 + 0.8 * dF + pd.Series(rng.normal(0, 0.05, 20_000))
+    st = proxy.min_variance_hedge(dS, dF)
+    assert st["alpha_ols"] == pytest.approx(0.02, abs=0.002)
+    assert st["beta_ols"] == pytest.approx(0.8, abs=0.01)
+
+
+def test_non_positive_prices_finds_negative_wti_in_snapshot():
+    # The data itself: the bundled CSV holds one non-positive price, WTI -37.63 on 2020-04-20.
+    from data import SAMPLE_CSV, non_positive_prices
+    df = pd.read_csv(SAMPLE_CSV, index_col=0, parse_dates=True)
+    found = non_positive_prices(df)
+    assert [(d.strftime("%Y-%m-%d"), c, v) for d, c, v in found] == [("2020-04-20", "wti", -37.63)]
+
+
+def test_fallback_label_says_why(tmp_path):
+    from data import load_prices
+    missing = tmp_path / "missing.csv"
+    _, label = load_prices(prefer_live=False, csv_path=missing)
+    assert label == "Synthetic data (bundled CSV missing or unreadable)"

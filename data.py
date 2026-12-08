@@ -135,21 +135,28 @@ def synthetic_prices(start: str = "2007-08-01", end: str = "2026-11-20", seed: i
 
 
 # ------------------------------------------------------------------------ public
-def load_prices(prefer_live: bool = True) -> tuple[pd.DataFrame, str]:
-    """Return (prices, source_label). Tries live -> bundled CSV -> synthetic."""
+def load_prices(prefer_live: bool = True, csv_path: Path = SAMPLE_CSV) -> tuple[pd.DataFrame, str]:
+    """Return (prices, source_label). Tries live (if asked) -> bundled CSV -> synthetic."""
     errors = []
     if prefer_live:
         try:
             return fetch_live(), "Live: FRED (jet) + yfinance (BZ=F, CL=F, HO=F)"
         except Exception as exc:  # network, schema or rate-limit failures
             errors.append(f"live: {exc}")
-    if SAMPLE_CSV.exists():
+    if csv_path.exists():
         try:
-            df = pd.read_csv(SAMPLE_CSV, index_col=0, parse_dates=True)[COLUMNS].dropna()
+            df = pd.read_csv(csv_path, index_col=0, parse_dates=True)[COLUMNS].dropna()
             return df, f"Bundled sample CSV (snapshot to {df.index[-1]:%Y-%m-%d})"
         except Exception as exc:
             errors.append(f"csv: {exc}")
-    return synthetic_prices(), "Synthetic data (downloads failed)"
+    why = "live download and bundled CSV both unavailable" if prefer_live else "bundled CSV missing or unreadable"
+    return synthetic_prices(), f"Synthetic data ({why})"
+
+
+def non_positive_prices(prices: pd.DataFrame) -> list[tuple[pd.Timestamp, str, float]]:
+    """(date, column, price) for every price <= 0. Log returns drop these days (see log_returns)."""
+    bad = prices.where(prices <= 0).stack().dropna()
+    return [(d, c, float(v)) for (d, c), v in bad.items()]
 
 
 def snapshot_to_csv(path: Path = SAMPLE_CSV) -> Path:
