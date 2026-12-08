@@ -102,9 +102,16 @@ def test_heating_oil_hedge_stats_match_team_excel_check():
     assert s["rho"] == pytest.approx(0.800647961, abs=1e-8)
 
 
-def test_snapshot_jet_matches_fred_spot_check():
-    # Independent reference: the team looked up FRED series DJFUELUSGULF on 2026-12-08:
-    # 2022-02-04 = 2.681 $/gal.
+@pytest.mark.parametrize("date, col, source_value", [
+    # Jet fuel, FRED DJFUELUSGULF ($/gal). The team downloaded FRED's file on 2026-12-08 (data updated
+    # 2026-12-02); all 1,239 dates from 2021-12-01 to 2026-11-17 match the CSV exactly. A sample:
+    ("2021-12-01", "jet", 1.88), ("2022-02-04", "jet", 2.681), ("2022-03-08", "jet", 4.1),
+    ("2026-03-20", "jet", 4.454), ("2026-11-17", "jet", 3.763),
+    # Brent, Yahoo Finance BZ=F historical data, Close ($/bbl), screenshot by the team on 2026-12-08.
+    ("2026-02-26", "brent", 70.75), ("2026-03-09", "brent", 98.96), ("2026-03-20", "brent", 112.19),
+    ("2026-03-23", "brent", 99.94),
+])
+def test_snapshot_matches_source(date, col, source_value):
     from data import SAMPLE_CSV
     df = pd.read_csv(SAMPLE_CSV, index_col=0, parse_dates=True)
-    assert df.loc["2022-02-04", "jet"] == pytest.approx(2.681, abs=5e-4)
+    assert df.loc[date, col] == pytest.approx(source_value, abs=5e-4)
