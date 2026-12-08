@@ -162,4 +162,3 @@ Agents follow [`AGENTS.md`](AGENTS.md); the critic and examiner live in `.github
 | Daniel Lu | [pnetrx](https://github.com/pnetrx) | Initial build-out of the app; data architecture (loading, units, snapshot) | [f3cb181](https://github.com/pnetrx/jet-fuel-hedging-lab/commit/f3cb181) |
 | Veronica Nguyen | [venguyen](https://github.com/venguyen) | User interface and formatting; Learn tab | [2ce6689](https://github.com/pnetrx/jet-fuel-hedging-lab/commit/2ce6689) |
 | Tori Brosie | [torib844](https://github.com/torib844) | Live app deployment, README tab descriptions | [bb22c8e](https://github.com/pnetrx/jet-fuel-hedging-lab/commit/bb22c8e) |
-| _add any other members_ | | | |
