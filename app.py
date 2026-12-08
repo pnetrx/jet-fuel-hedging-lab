@@ -655,6 +655,7 @@ with tab4:
 
 st.divider()
 st.caption(f"Data: {source}. Prices: U.S. EIA daily spot prices via FRED (public domain): Gulf Coast jet fuel, "
-           "Brent, WTI, New York Harbor ULSD (heating oil). Assumption: spot prices stand in for the futures "
+           "Brent, WTI, New York Harbor ULSD (heating oil). Source: U.S. Energy Information Administration (Dec 2026), "
+           "via FRED. Assumption: spot prices stand in for the futures "
            "the hedge would trade, so the basis to the actual futures contract is ignored. "
            "For teaching only, not investment advice.")
