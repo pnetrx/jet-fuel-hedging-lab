@@ -149,3 +149,10 @@ def test_collateral_follows_book_value_not_pnl():
     # Book worth +8 to the airline loses 10: it is now a liability of 2, below a threshold of 4.
     assert risk.collateral_call(-10, 4, mtm0=8) == pytest.approx(0.0)
     assert risk.collateral_call(-15, 4, mtm0=8) == pytest.approx(3.0)
+
+
+def test_zero_limit_is_breached_only_when_used():
+    # Critic F12 (2026-12-08, 883fd86): a zero limit with zero usage is not a breach.
+    assert risk.usage(0.0, 0.0) == 0.0 and risk.rag(risk.usage(0.0, 0.0)) == "Green"
+    assert risk.rag(risk.usage(1.0, 0.0)) == "Red"
+    assert risk.usage(5.0, 10.0) == pytest.approx(0.5)

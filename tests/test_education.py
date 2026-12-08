@@ -43,3 +43,13 @@ def test_crack_context():
     c = education.crack_context([10, 20, 30, float("nan"), 40])
     assert c["now"] == 40 and c["median"] == 25 and c["pct_rank"] == 1.0
     assert education.crack_context([30, 10, 20])["pct_rank"] == pytest.approx(2 / 3)
+
+
+def test_three_way_collar_text_includes_premium_above_top_strike():
+    # Critic F11 (2026-12-08, 883fd86). Hand calculation, jet hedge, strikes 3.45 / 4.25 / 5.25,
+    # premium 0.05: above 5.25 the hedge pays 5.25 - 4.25 = 1.00, so cost = spot - 1.00 + 0.05,
+    # i.e. market price minus 0.95 (at spot 6.00: 5.05).
+    text = education.describe_hedge("Three-way collar", [3.45, 4.25, 5.25], 0.05, 0.5, "Jet fuel", 0.0)
+    assert "minus about $0.95" in text
+    legs = pricing.build_structure("Three-way collar", 3.45, 4.25, 5.25)
+    assert float(pricing.net_cost(legs, 6.0, 0.05)) == pytest.approx(6.0 - 0.95)

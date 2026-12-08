@@ -69,7 +69,7 @@ hedging: basis risk, VaR and Expected Shortfall, crisis stress tests, and margin
   zero mean and normal shocks scaled by the RiskMetrics volatility.
 
 ## Tests
-Run `pytest` (58 tests; also run by GitHub Actions on every push). Independent references:
+Run `pytest` (62 tests; also run by GitHub Actions on every push). Independent references:
 - `tests/test_pricing.py`
   - Black-76 vs Hull (11th ed., 2021), Example 18.6, p. 387: F = K = 20, T = 4 months, r = 9%,
     σ = 25%, put = 1.12. The app gives 1.1166.
@@ -80,6 +80,7 @@ Run `pytest` (58 tests; also run by GitHub Actions on every push). Independent r
 - `tests/test_risk.py`: VaR and ES of a normal sample vs the normal formulas; Cholesky recovers the
   covariance; Kupiec LR vs the formula by hand; a jet swap on jet removes all risk; bought options post
   no margin; the backtest uses only past data.
+- `tests/test_app.py`: the page runs headlessly with defaults and with a sample shorter than the rolling window.
 - `tests/test_proxy_data.py`: hedge ratio recovers a known beta on simulated data; unit conversion;
   negative WTI price handled.
 - **Not yet independently checked:** h\*, R² and correlation on the real data (planned: Excel); the

@@ -208,6 +208,13 @@ def margin_curve(pos: Position, threshold: float, moves=np.linspace(-0.6, 0.6, 1
 
 
 # ------------------------------------------------------------------- limits
+def usage(current: float, limit: float) -> float:
+    """Share of a limit used (current / limit). A zero limit is breached only if something is used."""
+    if limit > 0:
+        return current / limit
+    return 0.0 if current <= 0 else np.inf
+
+
 def rag(usage: float, amber: float = 0.8) -> str:
     """Red/amber/green for a limit utilisation ratio."""
     if usage >= 1.0:
