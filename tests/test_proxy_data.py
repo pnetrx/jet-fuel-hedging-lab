@@ -85,3 +85,18 @@ def test_fallback_label_says_why(tmp_path):
     missing = tmp_path / "missing.csv"
     _, label = load_prices(prefer_live=False, csv_path=missing)
     assert label == "Synthetic data (bundled CSV missing or unreadable)"
+
+
+def test_heating_oil_hedge_stats_match_team_excel_check():
+    # Independent reference: the team recomputed these in Excel on 2026-12-08 from data/sample_prices.csv.
+    # Weekly prices = last trading day of each week ending Friday (1,006 weeks); weekly changes in $/gal
+    # (1,005); =SLOPE(jet, heating oil) = 0.943007993, =RSQ = 0.641037157, =CORREL = 0.800647961.
+    from data import SAMPLE_CSV
+    df = pd.read_csv(SAMPLE_CSV, index_col=0, parse_dates=True)
+    d = proxy.price_changes(proxy.resample(df, "Weekly"))
+    s = proxy.min_variance_hedge(d["jet"], d["heating_oil"])
+    assert s["n_obs"] == 1005
+    assert s["h_star"] == pytest.approx(0.943007993, abs=1e-8)
+    assert s["beta_ols"] == pytest.approx(0.943007993, abs=1e-8)  # h* equals the OLS slope
+    assert s["r2"] == pytest.approx(0.641037157, abs=1e-8)
+    assert s["rho"] == pytest.approx(0.800647961, abs=1e-8)

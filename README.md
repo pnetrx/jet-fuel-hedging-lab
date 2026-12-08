@@ -69,7 +69,7 @@ hedging: basis risk, VaR and Expected Shortfall, crisis stress tests, and margin
   zero mean and normal shocks scaled by the RiskMetrics volatility.
 
 ## Tests
-Run `pytest` (65 tests; also run by GitHub Actions on every push). Independent references:
+Run `pytest` (66 tests; also run by GitHub Actions on every push). Independent references:
 - `tests/test_pricing.py`
   - Black-76 vs Hull (11th ed., 2021), Example 18.6, p. 387: F = K = 20, T = 4 months, r = 9%,
     σ = 25%, put = 1.12. The app gives 1.1166.
@@ -84,7 +84,10 @@ Run `pytest` (65 tests; also run by GitHub Actions on every push). Independent r
 - `tests/test_proxy_data.py`: hedge ratio recovers a known beta and intercept on simulated data; unit
   conversion; negative WTI price handled, and the data itself shows it is the only non-positive price
   (WTI −\$37.63/bbl on 2020-04-20); the synthetic-data label says why it was used.
-- **Not yet independently checked:** h\*, R² and correlation on the real data (planned: Excel); the
+- `test_heating_oil_hedge_stats_match_team_excel_check`: h\*, R² and correlation for heating oil on
+  the real weekly data (1,005 changes) match the team's Excel `SLOPE`, `RSQ` and `CORREL`
+  (0.9430, 0.6410, 0.8006), checked 2026-12-08.
+- **Not yet independently checked:** Brent and WTI statistics (same code, not recomputed in Excel); the
   CSV against FRED; any VaR level against an outside calculation. See `AI_LOG.md`.
 
 ## How to run
