@@ -100,3 +100,11 @@ def test_heating_oil_hedge_stats_match_team_excel_check():
     assert s["beta_ols"] == pytest.approx(0.943007993, abs=1e-8)  # h* equals the OLS slope
     assert s["r2"] == pytest.approx(0.641037157, abs=1e-8)
     assert s["rho"] == pytest.approx(0.800647961, abs=1e-8)
+
+
+def test_snapshot_jet_matches_fred_spot_check():
+    # Independent reference: the team looked up FRED series DJFUELUSGULF on 2026-12-08:
+    # 2022-02-04 = 2.681 $/gal.
+    from data import SAMPLE_CSV
+    df = pd.read_csv(SAMPLE_CSV, index_col=0, parse_dates=True)
+    assert df.loc["2022-02-04", "jet"] == pytest.approx(2.681, abs=5e-4)

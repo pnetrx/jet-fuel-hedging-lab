@@ -42,6 +42,8 @@ hedging: basis risk, VaR and Expected Shortfall, crisis stress tests, and margin
 - **Scenarios (hypothetical, labelled in the app):** custom stress shocks; historical stress windows
   replay real 2008, 2020 and 2022 moves on today's position.
 - If downloads fail and the CSV is missing, the app falls back to **synthetic** data and says so on screen.
+- **Checked against the source:** jet fuel on 2022-02-04 matches FRED DJFUELUSGULF (2.681 \$/gal),
+  checked by the team on 2026-12-08 (`test_snapshot_jet_matches_fred_spot_check`). One date so far.
 - Front-month continuous futures contain **roll jumps** (e.g. heating oil on 2015-03-02); these are not market moves.
 
 ## Method
@@ -69,7 +71,7 @@ hedging: basis risk, VaR and Expected Shortfall, crisis stress tests, and margin
   zero mean and normal shocks scaled by the RiskMetrics volatility.
 
 ## Tests
-Run `pytest` (66 tests; also run by GitHub Actions on every push). Independent references:
+Run `pytest` (67 tests; also run by GitHub Actions on every push). Independent references:
 - `tests/test_pricing.py`
   - Black-76 vs Hull (11th ed., 2021), Example 18.6, p. 387: F = K = 20, T = 4 months, r = 9%,
     σ = 25%, put = 1.12. The app gives 1.1166.
@@ -88,7 +90,7 @@ Run `pytest` (66 tests; also run by GitHub Actions on every push). Independent r
   the real weekly data (1,005 changes) match the team's Excel `SLOPE`, `RSQ` and `CORREL`
   (0.9430, 0.6410, 0.8006), checked 2026-12-08.
 - **Not yet independently checked:** Brent and WTI statistics (same code, not recomputed in Excel); the
-  CSV against FRED; any VaR level against an outside calculation. See `AI_LOG.md`.
+  CSV against FRED beyond one date; any VaR level against an outside calculation. See `AI_LOG.md`.
 
 ## How to run
 
