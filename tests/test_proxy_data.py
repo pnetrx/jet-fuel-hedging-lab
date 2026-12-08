@@ -90,8 +90,7 @@ def test_fallback_label_says_why(tmp_path):
 def test_heating_oil_hedge_stats_match_plain_formulas():
     # Another method: h* = cov/var, R² = rho², rho = cov/(sd*sd) with plain numpy, against the app's
     # statsmodels regression, on the real weekly data (last price of each week ending Friday, $/gal changes).
-    # The team's Excel check (SLOPE/RSQ/CORREL) was done on the earlier Yahoo snapshot and must be redone on
-    # this EIA snapshot; add its values here when it is.
+    # Team's Excel check of the same weekly data is in test_heating_oil_hedge_stats_match_team_excel_check.
     from data import SAMPLE_CSV
     df = pd.read_csv(SAMPLE_CSV, index_col=0, parse_dates=True)
     d = proxy.price_changes(proxy.resample(df, "Weekly"))
@@ -104,6 +103,21 @@ def test_heating_oil_hedge_stats_match_plain_formulas():
     assert s["beta_ols"] == pytest.approx(cov / x.var(), rel=1e-10)
     assert s["rho"] == pytest.approx(rho, rel=1e-10)
     assert s["r2"] == pytest.approx(rho**2, rel=1e-10)
+
+
+def test_heating_oil_hedge_stats_match_team_excel_check():
+    # Independent reference: the team recomputed these in Excel on 2026-12-08 from data/fred_2026-12-08.csv.
+    # Weekly prices = last trading day of each week ending Friday (1,009 weeks); weekly changes in $/gal
+    # (1,008); =SLOPE(jet, heating oil) = 0.805505131, =RSQ = 0.52958164, =CORREL = 0.727723601.
+    from data import SAMPLE_CSV
+    df = pd.read_csv(SAMPLE_CSV, index_col=0, parse_dates=True)
+    d = proxy.price_changes(proxy.resample(df, "Weekly"))
+    s = proxy.min_variance_hedge(d["jet"], d["heating_oil"])
+    assert s["n_obs"] == 1008
+    assert s["h_star"] == pytest.approx(0.805505131, abs=1e-8)
+    assert s["beta_ols"] == pytest.approx(0.805505131, abs=1e-8)  # h* equals the OLS slope
+    assert s["r2"] == pytest.approx(0.52958164, abs=1e-8)
+    assert s["rho"] == pytest.approx(0.727723601, abs=1e-8)
 
 
 @pytest.mark.parametrize("date, col, source_value", [
