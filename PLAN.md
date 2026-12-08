@@ -25,6 +25,5 @@ Final checks before the demo and submission: README team table, AI_LOG clean-up,
 5. Team: backup screenshots or a short recording; rehearse the demo, every member presenting.
 
 ## Open questions
-- yfinance is no longer used; remove it from requirements.txt? (Needs the team's OK.)
 - The old Yahoo-based CSV remains in the git history of the public repo.
 - Margin headroom card (10-day, 95%) vs 2008 stress: a cash-shortfall warning now shows; explain it in the demo.
