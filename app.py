@@ -168,16 +168,16 @@ k = f"{underlying}-{structure}"  # reset defaults when the underlying/structure 
 num_step = 0.5 if unit == "$/bbl" else 0.01
 fmt = "%.2f"
 if structure == "Swap":
-    strikes = [sb.number_input("Swap fixed price", value=native_round(und_native0, unit), step=num_step, format=fmt, key=k + "s")]
+    strikes = [sb.number_input("Swap fixed price", value=native_round(und_native0, unit), min_value=num_step, step=num_step, format=fmt, key=k + "s")]
 elif structure == "Call (cap)":
-    strikes = [sb.number_input("Call strike (your cap)", value=native_round(und_native0 * 1.10, unit), step=num_step, format=fmt, key=k + "c")]
+    strikes = [sb.number_input("Call strike (your cap)", value=native_round(und_native0 * 1.10, unit), min_value=num_step, step=num_step, format=fmt, key=k + "c")]
 elif structure == "Collar":
-    strikes = [sb.number_input("Put strike (sold floor)", value=native_round(und_native0 * 0.85, unit), step=num_step, format=fmt, key=k + "p"),
-               sb.number_input("Call strike (bought cap)", value=native_round(und_native0 * 1.10, unit), step=num_step, format=fmt, key=k + "c")]
+    strikes = [sb.number_input("Put strike (sold floor)", value=native_round(und_native0 * 0.85, unit), min_value=num_step, step=num_step, format=fmt, key=k + "p"),
+               sb.number_input("Call strike (bought cap)", value=native_round(und_native0 * 1.10, unit), min_value=num_step, step=num_step, format=fmt, key=k + "c")]
 else:
-    strikes = [sb.number_input("Put strike (sold floor)", value=native_round(und_native0 * 0.85, unit), step=num_step, format=fmt, key=k + "p"),
-               sb.number_input("Call strike (bought cap)", value=native_round(und_native0 * 1.05, unit), step=num_step, format=fmt, key=k + "c"),
-               sb.number_input("Upper call strike (sold)", value=native_round(und_native0 * 1.30, unit), step=num_step, format=fmt, key=k + "u")]
+    strikes = [sb.number_input("Put strike (sold floor)", value=native_round(und_native0 * 0.85, unit), min_value=num_step, step=num_step, format=fmt, key=k + "p"),
+               sb.number_input("Call strike (bought cap)", value=native_round(und_native0 * 1.05, unit), min_value=num_step, step=num_step, format=fmt, key=k + "c"),
+               sb.number_input("Upper call strike (sold)", value=native_round(und_native0 * 1.30, unit), min_value=num_step, step=num_step, format=fmt, key=k + "u")]
 
 # ---------------------------------------------------- step 3: advanced
 step(sb, 3, "Fine-tune (optional)")
@@ -446,7 +446,8 @@ with tab3:
     hz = {"1d": "1-day", "10d": "10-day", "1m": "1-month"}[horizon_label]
     c1, c2, c3, c4 = st.columns(4)
     card(c1, f"Net VaR ({alpha:.0%}, {hz})", money(net_var),
-         f"{1 - net_var / unh_var:.0%} lower than unhedged" if unh_var > 0 else None,
+         (f"{1 - net_var / unh_var:.0%} lower than unhedged" if net_var <= unh_var
+          else f"{net_var / unh_var - 1:.0%} higher than unhedged") if unh_var > 0 else None,
          help="Monte Carlo VaR of the net position: loss not exceeded on all but the worst "
               f"{1 - alpha:.0%} of {hz} periods.")
     card(c2, "Expected Shortfall", money(net_es), f"average loss in the worst {1 - alpha:.0%}")
@@ -492,6 +493,12 @@ with tab3:
                    "proxy_shock": u_shock / 100, "crack_shock_bbl": float(c_shock)})
     stress = risk.stress_table(pos, prices_gal, custom, csa_threshold)
     worst_stress = float(-stress["Net P&L"].min())
+    worst_call = stress.loc[stress["Collateral call"].idxmax()]
+    if worst_call["Collateral call"] + im > liquidity:
+        st.error(f"Cash shortfall in a crisis: in **{worst_call['Scenario']}** the counterparty calls "
+                 f"{money(worst_call['Collateral call'])} of collateral, plus {money(im)} initial margin, more than the "
+                 f"{money(liquidity)} cash available. The margin headroom card above only covers a {hz} move at "
+                 f"{alpha:.0%} confidence.")
     st.caption("Instantaneous shocks to today's position. Historical windows replay the actual jet and hedge-underlying "
                "moves over each episode; custom shocks move the underlying and keep today's basis plus the crack shock.")
     money_cols = ["Unhedged P&L", "Hedge P&L", "Net P&L", "Collateral call"]

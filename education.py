@@ -54,16 +54,19 @@ def describe_hedge(structure: str, strikes_gal: list[float], premium: float, hed
                 f"**${jet(strikes_gal[1]) + premium:.2f}/gal**. Selling the floor pays for the cap, so you give up savings "
                 f"if prices crash.")
     elif structure == "Three-way collar":
-        body = (f"You {prem}. You're protected between **${jet(strikes_gal[1]):.2f}** and **${jet(strikes_gal[2]):.2f}/gal**, "
-                f"but above **${jet(strikes_gal[2]):.2f}** protection stops growing and below "
-                f"**${jet(strikes_gal[0]):.2f}** you pay above market. Cheaper than a collar — and it fails exactly in a "
-                f"price spike.")
+        k1, k2, k3 = strikes_gal
+        body = (f"You {prem}. Your price is capped at about **${jet(k2) + premium:.2f}/gal** while jet stays below "
+                f"**${jet(k3):.2f}**; above that, protection stops growing and you pay the market price minus "
+                f"${k3 - k2:.2f}. If jet falls below **${jet(k1):.2f}**, your price stops falling at about "
+                f"**${jet(k1) + premium:.2f}/gal**. Cheaper than a collar — and it fails exactly in a price spike.")
     else:
         raise ValueError(f"unknown structure {structure!r}")
     proxy_note = ("" if abs(basis) < 1e-12 and underlying_label.startswith("Jet")
                   else f" The hedge is on **{underlying_label}**, not jet fuel, so these levels assume today's "
                        f"jet-minus-proxy spread of {basis * GAL_PER_BBL:+.1f} $/bbl holds — that's **basis risk**.")
-    return f"**Your current setup:** {pct} of fuel hedged with a {structure.lower()}. {body}{proxy_note}"
+    rest = "" if hedge_ratio >= 1 - 1e-9 else f" The other {1 - hedge_ratio:.0%} is unhedged and pays the market price."
+    return (f"**Your current setup:** {pct} of fuel hedged with a {structure.lower()}. "
+            f"On the hedged {pct}: {body}{rest}{proxy_note}")
 
 
 # ------------------------------------------------------------------- content

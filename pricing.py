@@ -27,6 +27,8 @@ class Leg:
     def __post_init__(self):
         if self.kind not in ("swap", "call", "put"):
             raise ValueError(f"unknown leg kind {self.kind!r}")
+        if self.kind != "swap" and not self.strike > 0:
+            raise ValueError(f"option strike must be positive, got {self.strike}")
 
 
 # ------------------------------------------------------------------- Black-76
@@ -39,6 +41,8 @@ def _d1_d2(F, K, T, sigma):
 
 def black76(F, K, T, sigma, r, kind: str = "call"):
     """Black-76 price of a European option on a forward/futures price."""
+    if kind not in ("call", "put"):
+        raise ValueError(kind)
     F = np.maximum(np.asarray(F, float), 1e-12)
     if T <= 0 or sigma <= 0:
         intrinsic = np.maximum(F - K, 0.0) if kind == "call" else np.maximum(K - F, 0.0)
@@ -54,12 +58,15 @@ def black76(F, K, T, sigma, r, kind: str = "call"):
 
 def black76_greeks(F, K, T, sigma, r, kind: str = "call") -> dict:
     """Delta, gamma, vega (per vol point) under Black-76."""
+    if kind not in ("call", "put"):
+        raise ValueError(kind)
     F = np.maximum(np.asarray(F, float), 1e-12)
     if T <= 0 or sigma <= 0:
         itm = (F > K) if kind == "call" else (F < K)
         sign = 1.0 if kind == "call" else -1.0
         zero = np.zeros_like(F)
-        return {"delta": sign * itm.astype(float), "gamma": zero, "vega": zero}
+        # Price = discounted intrinsic, so its slope in F is +/- exp(-rT) in the money.
+        return {"delta": sign * itm.astype(float) * np.exp(-r * max(T, 0.0)), "gamma": zero, "vega": zero}
     df = np.exp(-r * T)
     d1, _ = _d1_d2(F, K, T, sigma)
     delta = df * norm.cdf(d1) if kind == "call" else -df * norm.cdf(-d1)
