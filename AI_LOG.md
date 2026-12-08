@@ -24,6 +24,7 @@ One row per meaningful use. It also shows which parts we need to be able to expl
 | 2026-12-08 | Daniel | Claude Code, Claude Opus 5.5 | Retake the screenshots on the EIA data and write a demo script | Kept; presenter split is a suggestion for the team to adjust | Numbers in DEMO.md read from the app's defaults (headless run and screenshots) |
 | 2026-12-08 | Whole Team | Claude Code, Claude Opus 5.5 | Record the team's check of EIA's Copyrights and Reuse page | Kept; added the EIA source acknowledgment EIA asks for to the app caption | Team saved the EIA page (2026-12-08): EIA data are public domain; pytest 72 passed |
 | 2026-12-08 | Tori | Claude Code, Claude Opus 5.5 | Final check of the whole project before submission | Found no code or number errors; added a dated note to the CLAUDE.md brief that the data now comes from EIA via FRED | pytest 72 passed; CI passing; app run headless across all 4 instruments × 4 structures, horizons, lookbacks, frequencies and live data with no errors; DEMO.md, README and screenshots match the app |
+| 2026-12-08 | Whole Team | Claude Code, Claude Opus 5.5 | Rewrite DEMO.md to the team's presenter order (Daniel Q1, Tori/Veronica/Daniel/Veronica Q2, Daniel Q3) | Kept; added a Learn-tab section and a Q3 verification table | Numbers read from the app's defaults; Learn-tab figures computed from the snapshot |
 
 ## 2. Critic review
 Run the critic agent in a **new chat session**, before each milestone and before the demo. Log every
