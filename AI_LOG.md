@@ -7,6 +7,7 @@ A second agent's opinion is not proof: every fix below has a test or a hand chec
 |---|---|---|---|---|
 | _add earlier entries_ | | Building the app and the Learn tab | | |
 | 2026-12-06 | Claude Code (review session, fresh context) | Review the app against the course rubric; find ways to simplify it for a student audience; criticise it | See findings below | See findings below |
+| 2026-12-08 | Claude Code (critic role) | Criticise the app: problem, demo story, verification | Full findings in [CRITIC_LOG.md](CRITIC_LOG.md): margin card contradicts the 2008 stress row; proxy statistics not checked outside the app; roll jumps in the data | Hand checks of the demo cap/floor and 2022 loss; open items listed with mitigants |
 
 ## Review findings, 2026-12-06
 
