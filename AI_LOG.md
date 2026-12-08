@@ -76,25 +76,47 @@ new session; full report in [`CRITIC_REVIEW.md`](CRITIC_REVIEW.md)). Commit revi
 Details, evidence and demo mitigants for C1–C9: [`CRITIC_LOG.md`](CRITIC_LOG.md).
 
 ## 3. Examiner practice
-Before the demo, run the examiner agent with `RUBRIC.md` and paste its report here. Practice scores
-do not determine grades.
+### Examiner practice report (practice estimate only)
 
-- Date and commit reviewed:
-- Team members (3-5), GitHub usernames, and own-commit links:
-- Evidence inspected and evidence it could not see:
+- **Date and commit reviewed:** 2026-12-07 · commit `09a6e71` (`09a6e7122e0b1b76711a1e09bdc01546ece2fb73`)
+- **Team members (3), GitHub usernames, and own-commit links:**
+  - Daniel — [`pnetrx`](https://github.com/pnetrx) (README lists `pnetrx/jet-fuel-hedging-lab/commit/f3cb181`)
+  - Tori — [`torib844`](https://github.com/torib844) (README lists fork link `torib844/jet-fuel-hedging-lab/commit/bb22c8e`)
+  - Veronica — [`venguyen`](https://github.com/venguyen) (README lists fork link `venguyen/jet-fuel-hedging-lab/commit/2ce6689`)
+- **Evidence inspected:** `RUBRIC.md`, `README.md`, `AGENTS.md`, `PLAN.md`, `AI_LOG.md`, `CRITIC_LOG.md`, `CRITIC_REVIEW.md`, `app.py`, `pricing.py`, `proxy.py`, `risk.py`, `data.py`, `education.py`, `tests/` (`test_pricing.py`, `test_risk.py`, `test_proxy_data.py`, `test_app.py`, `test_education.py`), `requirements.txt`, `.github/workflows/tests.yml`, `data/sample_prices.csv` (header and first rows), and the team's 5-question practice Q&A.
+- **Evidence this review could not see:**
+  1. **Execution / live deployment:** Read-only session could not run `pytest` (only the user-supplied summary `62 passed` was provided, not full stdout or CI logs), run `app.py` locally, or open `https://torib844-jet-fuel-hedging-lab-app-5nbelm.streamlit.app`; no backup screenshots or recording of `09a6e71` were supplied.
+  2. **Remote GitHub commit history:** Could not access GitHub or run `git` locally (`.git/logs/HEAD` shows only local clone/pull events). Own-account commit authorship in `pnetrx/jet-fuel-hedging-lab` could not be verified.
+
+#### Practice Q&A summary
+1. **Financial question & scope (Tori):** Explained proxy hedging for airlines without liquid jet futures, contract sizing, the role of Payoff Builder / Proxy Analyzer / Risk & VaR, and four residual risks (unhedged share, basis risk, structure bounds, cash/margin risk). *Follow-up needed:* prompted once for the three-tab breakdown and leftover risks; watch VaR phrasing (loss not exceeded at confidence $\alpha$, not absolute maximum loss).
+2. **Central calculation & units (Daniel):** Explained $h^* = \rho \cdot \sigma_{\text{jet}} / \sigma_{\text{proxy}}$ on weekly Friday-close \$/gal price changes (avoiding log-return breakdown on WTI's negative print), $42\text{ gal/bbl}$, $42{,}000\text{ gal/contract}$ across all three proxies, $h^*$ units (gal proxy / gal jet), and net cost change $\Delta S - h^* \Delta F$. *Follow-up needed:* prompted for conversion factor, price changes vs. returns, and correcting the net formula.
+3. **Independent verification & gaps (Veronica):** Accurately cited Hull (11th ed., Example 18.6, p. 387: \$1.12 put vs. app's 1.1166/\$1.12) and the hand-worked collar (\$2.05 floor, \$2.55 cap), clearly listed unchecked items (real-data $h^*/R^2$ in Excel, CSV vs. FRED, outside VaR check), and explained what `pytest` cannot prove.
+4. **Changed-input & failure cases (Team):** Correctly contrasted bought call (\$0 IM / \$0 collateral calls, higher premium, full upside protection) with three-way collar (same crash margin from sold put, capped upside protection above upper strike; note in an extreme price spike the sold upper call can also create upside MTM liability/collateral calls). Accurately explained why `log_returns` drops April 20–21, 2020 across columns in `Risk & VaR` (`10y`/`All`) while `Proxy Analyzer` keeps it on daily dollar differences and skips Monday under weekly `W-FRI` resampling.
+5. **Limitations & team decisions (Team):** Explained front-month futures roll jumps inflating trailing default vol (~59%) and collar premium (~\$2.27M) as well as VaR/margin estimates. Gave two concrete AI-supervision decisions: verifying the AI-recalled Hull \$1.12 value directly against the textbook, and prioritizing fixes for misleading user outputs (`describe_hedge`, 2008 cash shortfall warning) while documenting structural rewrites (`log_returns` on negative WTI) as limitations.
+
+#### Rubric assessment (Criteria 1–6, team; out of 95 total)
 
 | Criterion | Level | Maximum | Awarded | Evidence and next step |
 |---|---|---|---|---|
-| 1. Finance | | 25 | | |
-| 2. Verification | | 25 | | |
-| 3. Working app | | 10 | | |
-| 4. Data and privacy | | 10 | | |
-| 5. Agent supervision | | 10 | | |
-| 6. Group presentation and demo (practice) | | 15 | | |
+| 1. Finance | 3 (85%) | 25 | 21.25 | **Evidence:** Sound Black-76, minimum-variance $h^*$, short-fuel sign convention, MTM-based CSA collateral (`collateral_call`), and clear observed/assumed/scenario separation in `README.md`, code, and Q&A. Minor gaps remain (F1 silent drop of `2020-04-20/21` in `Risk & VaR` heatmap/10y+ WTI VaR without UI notice; F7.1 scatter line omits OLS intercept; roll jumps in default 1y vol). **Next step:** Add an on-screen note when WTI + `10y`/`All` omits negative-price days (and/or plot the OLS intercept in Tab 2). |
+| 2. Verification | 3 (85%) | 25 | 21.25 | **Evidence:** Strong unit and consistency tests in `tests/` (`test_black76_matches_hull_textbook_example`, hand-worked collar/3-way collar, Kupiec LR hand formula, normal-sample VaR/ES, boundary/error cases). `README.md` and `PLAN.md` openly list real-data $h^*/R^2/\rho$ in Excel, FRED CSV spot-checks, and an outside VaR dollar-level check as open; full `pytest` output was not supplied. **Next step:** Run the planned Excel `SLOPE`/`RSQ`/`CORREL` check on `data/sample_prices.csv`, spot-check CSV rows against FRED, add an outside Parametric VaR check, and archive full `pytest -v` output. |
+| 3. Working app | not assessed | 10 | not assessed | **Evidence:** Reproducibility files (`app.py`, `requirements.txt`, `run.sh`, `run.bat`, `data/sample_prices.csv`, `tests/test_app.py`) exist in the repo, but this read-only review could not run the app/tests or inspect the live deployment (`https://torib844-jet-fuel-hedging-lab-app-5nbelm.streamlit.app`), and no backup screenshots/recording of `09a6e71` were supplied. **Next step:** Verify the live Streamlit Cloud app on `09a6e71`, save backup screenshots or a short recording, and include full `pytest` / CI pass evidence. |
+| 4. Data and privacy | 3 (85%) | 10 | 8.5 | **Evidence:** Sources, date range (`2007-07-30` to `2026-11-17`), units, transformations, and synthetic fallback are documented in `README.md` and `data.py`; no credentials in code; CSV snapshot is default for reproducibility. Gaps: Yahoo Finance redistribution terms remain flagged as an open question in `README.md` / `PLAN.md`, CSV save time is unrecorded, and `data.py` labels synthetic fallback `"downloads failed"` even when `prefer_live=False`. **Next step:** Resolve and document the Yahoo Finance public-redistribution question (or restrict repo/app visibility accordingly) and fix the synthetic fallback label when `prefer_live=False`. |
+| 5. Agent supervision | 3 (85%) | 10 | 8.5 | **Evidence:** `AI_LOG.md`, `CRITIC_LOG.md`, `CRITIC_REVIEW.md`, and `PLAN.md` document bounded tasks, two fresh-session critic reviews (`7d6ed10`, `883fd86`), verified fixes with regression tests, and textbook verification of Hull Example 18.6. Minor gaps: `Who` column is blank in `AI_LOG.md` Section 1, row 1 still has `_team to add_`, and commits after `bf359b0` are not yet logged in Section 1. **Next step:** Fill in the `Who` column, row 1 metadata, and recent commit entries in `AI_LOG.md` Section 1, and paste this report into Section 3. |
+| 6. Group presentation and demo (practice) | 3 (85%) | 15 | 12.75 | **Evidence:** All three members participated; Q3–Q5 were thorough and honest on independent checks, edge cases, limitations, and AI decisions; Q1–Q2 required brief follow-up prompts to bring out the three-tab flow, leftover risks, `42 gal/bbl`, `$/gal` changes, and $\Delta S - h^* \Delta F$. **Next step:** Rehearse delivering the Q1 tab flow, VaR wording ("loss not exceeded at $\alpha$ confidence"), and Q2 unit conversions upfront without prompting. |
+
+- **Assessed team subtotal (Criteria 1, 2, 4, 5, 6):** **72.25 / 85** (Criterion 3 worth 10 points is **not assessed**, so no complete total out of 95 or 100 is reported).
+
+#### Criterion 7 — Own GitHub account and commit (5 points each student)
 
 | Student | GitHub username | Own-account commit link | Criterion 7 (5 or 0) |
 |---|---|---|---|
-| | | | |
+| Daniel | [`pnetrx`](https://github.com/pnetrx) | [f3cb181](https://github.com/pnetrx/jet-fuel-hedging-lab/commit/f3cb181) *(not verifiable in read-only session)* | not assessed |
+| Tori | [`torib844`](https://github.com/torib844) | [bb22c8e](https://github.com/torib844/jet-fuel-hedging-lab/commit/bb22c8e) *(fork link in README; not verifiable in read-only session)* | not assessed |
+| Veronica | [`venguyen`](https://github.com/venguyen) | [2ce6689](https://github.com/venguyen/jet-fuel-hedging-lab/commit/2ce6689) *(fork link in README; not verifiable in read-only session)* | not assessed |
 
-Use the level conversion in `RUBRIC.md`. Mark evidence the examiner could not see "not assessed",
-and report a complete total only when every criterion is assessed.
+*Criterion 7 next step:* Replace fork commit links in `README.md` with commit links visible in the team repository `pnetrx/jet-fuel-hedging-lab` (if merged via PR/rebase) and fill in the remaining `_team to fill in_` / `_team to confirm_` placeholders in `README.md`.
+
+---
+*Note: Scores above are practice estimates only; the course instructor determines official grades. This review does not prove numerical correctness, privacy compliance, or that every student understands the entire app.*
