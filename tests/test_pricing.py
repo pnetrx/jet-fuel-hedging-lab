@@ -93,11 +93,10 @@ def test_book_greeks_sum_legs():
 
 # ---------------------------------------------------------- independent numbers
 def test_black76_matches_hull_textbook_example():
-    # Hull, "Options, Futures, and Other Derivatives", Black's model worked example: European
-    # futures option on crude oil, F0 = K = 20, T = 4 months, r = 9%, sigma = 25%. Hull: put = 1.12.
-    # TO CONFIRM: these inputs and 1.12 were supplied by an AI agent from memory, which AGENTS.md
-    # does not allow as a reference. The team must check them in the textbook (chapter, example
-    # number and page) and record the source here.
+    # Hull, "Options, Futures, and Other Derivatives", 11th ed. (Pearson, 2021), Ch. 18 "Futures
+    # Options and Black's Model", Example 18.6, p. 387: European put futures option on a commodity,
+    # F0 = K = 20, T = 4/12, r = 0.09, sigma = 0.25; d1 = 0.07216, N(-d1) = 0.4712, put = 1.12.
+    # Confirmed against the textbook by the team on 2026-12-08.
     put = pricing.black76(20.0, 20.0, 4 / 12, 0.25, 0.09, "put")
     assert round(float(put), 2) == 1.12
     # At the money (F = K), put-call parity for futures options makes call = put.
