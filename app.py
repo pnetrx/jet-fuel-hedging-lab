@@ -132,7 +132,7 @@ sb = st.sidebar
 sb.markdown("## ✈️ Hedge setup")
 prefer_live = sb.toggle("Download live data", value=False,
                         help="Off (default) = the bundled, dated CSV snapshot, so the numbers are reproducible. "
-                             "On = latest FRED jet fuel + Yahoo Finance futures; numbers change daily.")
+                             "On = latest U.S. EIA spot prices from FRED; numbers change daily.")
 prices_native, source = get_prices(prefer_live)
 prices_gal = to_per_gallon(prices_native)
 sb.caption(f"**Data:** {source}  \n{prices_native.index[0]:%b %Y} – {prices_native.index[-1]:%d %b %Y}, "
@@ -654,5 +654,7 @@ with tab4:
     st.caption("Business examples are simplified for teaching; figures are approximate and drawn from public reporting.")
 
 st.divider()
-st.caption(f"Data: {source}. Prices: FRED (U.S. Gulf Coast jet fuel) and Yahoo Finance front-month futures. "
+st.caption(f"Data: {source}. Prices: U.S. EIA daily spot prices via FRED (public domain): Gulf Coast jet fuel, "
+           "Brent, WTI, New York Harbor ULSD (heating oil). Assumption: spot prices stand in for the futures "
+           "the hedge would trade, so the basis to the actual futures contract is ignored. "
            "For teaching only, not investment advice.")

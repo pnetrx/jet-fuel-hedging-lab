@@ -73,11 +73,11 @@ def test_min_variance_hedge_recovers_intercept():
 
 
 def test_non_positive_prices_finds_negative_wti_in_snapshot():
-    # The data itself: the bundled CSV holds one non-positive price, WTI -37.63 on 2020-04-20.
+    # The data itself: the bundled EIA snapshot holds one non-positive price, WTI spot -36.98 on 2020-04-20.
     from data import SAMPLE_CSV, non_positive_prices
     df = pd.read_csv(SAMPLE_CSV, index_col=0, parse_dates=True)
     found = non_positive_prices(df)
-    assert [(d.strftime("%Y-%m-%d"), c, v) for d, c, v in found] == [("2020-04-20", "wti", -37.63)]
+    assert [(d.strftime("%Y-%m-%d"), c, v) for d, c, v in found] == [("2020-04-20", "wti", -36.98)]
 
 
 def test_fallback_label_says_why(tmp_path):
@@ -87,29 +87,31 @@ def test_fallback_label_says_why(tmp_path):
     assert label == "Synthetic data (bundled CSV missing or unreadable)"
 
 
-def test_heating_oil_hedge_stats_match_team_excel_check():
-    # Independent reference: the team recomputed these in Excel on 2026-12-08 from data/sample_prices.csv.
-    # Weekly prices = last trading day of each week ending Friday (1,006 weeks); weekly changes in $/gal
-    # (1,005); =SLOPE(jet, heating oil) = 0.943007993, =RSQ = 0.641037157, =CORREL = 0.800647961.
+def test_heating_oil_hedge_stats_match_plain_formulas():
+    # Another method: h* = cov/var, R² = rho², rho = cov/(sd*sd) with plain numpy, against the app's
+    # statsmodels regression, on the real weekly data (last price of each week ending Friday, $/gal changes).
+    # The team's Excel check (SLOPE/RSQ/CORREL) was done on the earlier Yahoo snapshot and must be redone on
+    # this EIA snapshot; add its values here when it is.
     from data import SAMPLE_CSV
     df = pd.read_csv(SAMPLE_CSV, index_col=0, parse_dates=True)
     d = proxy.price_changes(proxy.resample(df, "Weekly"))
     s = proxy.min_variance_hedge(d["jet"], d["heating_oil"])
-    assert s["n_obs"] == 1005
-    assert s["h_star"] == pytest.approx(0.943007993, abs=1e-8)
-    assert s["beta_ols"] == pytest.approx(0.943007993, abs=1e-8)  # h* equals the OLS slope
-    assert s["r2"] == pytest.approx(0.641037157, abs=1e-8)
-    assert s["rho"] == pytest.approx(0.800647961, abs=1e-8)
+    y, x = d["jet"].to_numpy(), d["heating_oil"].to_numpy()
+    cov = np.mean((y - y.mean()) * (x - x.mean()))
+    rho = cov / (y.std() * x.std())
+    assert s["n_obs"] == len(d) == 1008
+    assert s["h_star"] == pytest.approx(cov / x.var(), rel=1e-10)
+    assert s["beta_ols"] == pytest.approx(cov / x.var(), rel=1e-10)
+    assert s["rho"] == pytest.approx(rho, rel=1e-10)
+    assert s["r2"] == pytest.approx(rho**2, rel=1e-10)
 
 
 @pytest.mark.parametrize("date, col, source_value", [
     # Jet fuel, FRED DJFUELUSGULF ($/gal). The team downloaded FRED's file on 2026-12-08 (data updated
-    # 2026-12-02); all 1,239 dates from 2021-12-01 to 2026-11-17 match the CSV exactly. A sample:
+    # 2026-12-02); all 1,239 dates from 2021-12-01 to 2026-11-17 matched the earlier snapshot exactly, and
+    # the jet column of this EIA snapshot equals the earlier one on every shared date. A sample:
     ("2021-12-01", "jet", 1.88), ("2022-02-04", "jet", 2.681), ("2022-03-08", "jet", 4.1),
     ("2026-03-20", "jet", 4.454), ("2026-11-17", "jet", 3.763),
-    # Brent, Yahoo Finance BZ=F historical data, Close ($/bbl), screenshot by the team on 2026-12-08.
-    ("2026-02-26", "brent", 70.75), ("2026-03-09", "brent", 98.96), ("2026-03-20", "brent", 112.19),
-    ("2026-03-23", "brent", 99.94),
 ])
 def test_snapshot_matches_source(date, col, source_value):
     from data import SAMPLE_CSV

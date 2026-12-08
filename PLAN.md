@@ -12,17 +12,19 @@ Final checks before the demo and submission: README team table, AI_LOG clean-up,
 - 2026-12-06: advanced risk tools (margin, limits, backtest, correlations) stay, but in collapsed sections.
 - 2026-12-08: added the course template's agents, skill, rubric and test workflow.
 - 2026-12-08: critic (F1–F13) and examiner run in fresh sessions and logged; quick fixes merged with tests.
-- 2026-12-08: heating-oil h*, R², ρ checked in Excel (0.9430, 0.6410, 0.8006); jet matches FRED on all
+- 2026-12-08: replaced Yahoo Finance prices with EIA spot prices via FRED (public domain); spot stands in for futures.
+- 2026-12-08 (on the old Yahoo data): heating-oil h*, R², ρ checked in Excel (0.9430, 0.6410, 0.8006); jet matches FRED on all
   1,239 dates from 2021-12-01; 18 Brent closes match Yahoo. All are tests (75 pass).
 
 ## Next steps
-1. Team: decide on the Yahoo Finance data (see Open questions); the rubric asks for data permitted for publication.
-2. Team: finish the README team table (names, roles) and add a follow-up note under the examiner report.
-3. Team: remove the duplicated examiner-fixes row in AI_LOG.md section 1 (pasted twice).
-4. Team: take backup screenshots or a short recording of the deployed app; rehearse the demo, every member presenting.
-5. Optional: check heating oil (HO=F) and WTI against Yahoo for a few dates; jet before 2021-12 against FRED.
+1. Team: redo the Excel check (SLOPE, RSQ, CORREL) on data/fred_2026-12-08.csv; the app now shows
+   h* 0.81, R² 0.53, ρ 0.73 for heating oil (1,008 weekly changes). Add the values to the test.
+2. Team: spot-check a few Brent, WTI and ULSD prices in the snapshot against FRED/EIA.
+3. Team: confirm EIA's public-domain statement (eia.gov/about/copyrights_reuse.php) for the README.
+4. Team: refresh the demo story numbers (defaults changed with the new data); reboot the Streamlit app.
+5. Team: backup screenshots or a short recording; rehearse the demo, every member presenting.
 
 ## Open questions
-- Does Yahoo Finance's terms of use allow publishing the bundled CSV and the deployed app? If not,
-  replace the Yahoo columns or keep the repo and app private (see README, Data).
+- yfinance is no longer used; remove it from requirements.txt? (Needs the team's OK.)
+- The old Yahoo-based CSV remains in the git history of the public repo.
 - Margin headroom card (10-day, 95%) vs 2008 stress: a cash-shortfall warning now shows; explain it in the demo.

@@ -24,8 +24,7 @@ and current. When an agent makes the same mistake twice, add a rule here.
   check-the-numbers skill). You can't see our textbooks, DerivaGem or paid data, so we give you
   those numbers. If we haven't, ask; never use one from memory.
 - `data/`: dated snapshots named `<source>_<YYYY-MM-DD>.csv`. Record each one in the README's Data section.
-  The current snapshot `data/sample_prices.csv` (FRED + Yahoo Finance, to 2026-11-17) predates this rule;
-  it is documented in the README.
+  The current snapshot is `data/fred_2026-12-08.csv` (EIA spot prices via FRED, public domain).
 - Units: jet fuel and heating oil in \$/gal, Brent and WTI in \$/bbl; 42 gal = 1 bbl. Convert with
   `data.to_per_gallon` before mixing series. The airline is short fuel (P&L = -volume x change in jet).
 

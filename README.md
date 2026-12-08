@@ -33,20 +33,20 @@ hedging: basis risk, VaR and Expected Shortfall, crisis stress tests, and margin
 ## Data
 | File in `data/` | Source | Date and time saved | Terms of use: can it be public? |
 |---|---|---|---|
-| `sample_prices.csv` | Jet fuel: FRED series DJFUELUSGULF (U.S. Gulf Coast kerosene-type jet fuel spot, \$/gal; original source U.S. EIA). Brent, WTI, heating oil: Yahoo Finance front-month futures via `yfinance` (BZ=F, CL=F in \$/bbl; HO=F in \$/gal), daily close | Daily prices 2007-07-30 to 2026-11-17 (saved with `python data.py`; time not recorded) | EIA data is public domain. **Yahoo Finance's terms of use restrict redistribution: the team must confirm before keeping this file and the app public (open question).** |
+| `fred_2026-12-08.csv` | U.S. Energy Information Administration (EIA) daily spot prices, downloaded from FRED: jet fuel DJFUELUSGULF (U.S. Gulf Coast kerosene-type, \$/gal); Brent DCOILBRENTEU (Europe Brent spot FOB, \$/bbl); WTI DCOILWTICO (Cushing spot, \$/bbl); heating oil DDFUELNYH (New York Harbor ultra-low-sulfur No. 2 diesel spot, \$/gal, the grade the NYMEX heating oil futures deliver) | Downloaded 2026-12-08 (FRED data to 2026-12-01); daily prices 2007-07-30 to 2026-12-01, 4,748 days | Yes: EIA data are in the public domain (EIA "Copyrights and Reuse" page; the team should open eia.gov/about/copyrights_reuse.php and confirm). Replaces `sample_prices.csv`, whose Brent, WTI and heating oil came from Yahoo Finance; that file is removed but remains in the git history. |
 
 - **Observed:** all prices in the CSV. **Transformations:** inner join on dates present in all four series;
   crude converted to \$/gal (÷ 42); weekly resampling (Friday close) on the Proxy tab.
 - **Assumed:** implied volatility (default = trailing 1-year realised vol), risk-free rate (4%), the
-  front-month futures as the forward, margin threshold and initial margin %, cash available.
+  **spot price as the forward** (the hedge trades futures, but the data are spot prices), margin threshold and initial margin %, cash available.
 - **Scenarios (hypothetical, labelled in the app):** custom stress shocks; historical stress windows
   replay real 2008, 2020 and 2022 moves on today's position.
 - If downloads fail and the CSV is missing, the app falls back to **synthetic** data and says so on screen.
-- **Checked against the source (team, 2026-12-08):** jet fuel matches FRED DJFUELUSGULF exactly on all
-  1,239 dates from 2021-12-01 to 2026-11-17 (FRED download, data updated 2026-12-02); Brent matches
-  Yahoo Finance BZ=F closes on 18 dates from 2026-02-26 to 2026-03-23. Sample dates are in
-  `test_snapshot_matches_source`. Not checked: jet before 2021-12, heating oil and WTI.
-- Front-month continuous futures contain **roll jumps** (e.g. heating oil on 2015-03-02); these are not market moves.
+- **Checked against the source (team, 2026-12-08):** jet fuel matches the team's own FRED DJFUELUSGULF
+  download exactly on all 1,239 dates from 2021-12-01 to 2026-11-17 (sample dates in
+  `test_snapshot_matches_source`). Not yet checked by the team: Brent, WTI and heating oil in this snapshot.
+- Spot prices have **no futures roll jumps** (the earlier Yahoo front-month data had them, e.g. heating oil
+  on 2015-03-02).
 
 ## Method
 - **Units:** jet and heating oil in \$/gal, crude in \$/bbl; everything converted to \$/gal (42 gal = 1 bbl).
@@ -73,7 +73,7 @@ hedging: basis risk, VaR and Expected Shortfall, crisis stress tests, and margin
   zero mean and normal shocks scaled by the RiskMetrics volatility.
 
 ## Tests
-Run `pytest` (75 tests; also run by GitHub Actions on every push). Independent references:
+Run `pytest` (71 tests; also run by GitHub Actions on every push). Independent references:
 - `tests/test_pricing.py`
   - Black-76 vs Hull (11th ed., 2021), Example 18.6, p. 387: F = K = 20, T = 4 months, r = 9%,
     σ = 25%, put = 1.12. The app gives 1.1166.
@@ -87,12 +87,12 @@ Run `pytest` (75 tests; also run by GitHub Actions on every push). Independent r
 - `tests/test_app.py`: the page runs headlessly with defaults and with a sample shorter than the rolling window.
 - `tests/test_proxy_data.py`: hedge ratio recovers a known beta and intercept on simulated data; unit
   conversion; negative WTI price handled, and the data itself shows it is the only non-positive price
-  (WTI −\$37.63/bbl on 2020-04-20); the synthetic-data label says why it was used.
-- `test_heating_oil_hedge_stats_match_team_excel_check`: h\*, R² and correlation for heating oil on
-  the real weekly data (1,005 changes) match the team's Excel `SLOPE`, `RSQ` and `CORREL`
-  (0.9430, 0.6410, 0.8006), checked 2026-12-08.
-- **Not yet independently checked:** Brent and WTI statistics (same code, not recomputed in Excel); the
-  CSV against its sources before 2021-12 and for heating oil and WTI; any VaR level against an outside calculation. See `AI_LOG.md`.
+  (WTI spot −\$36.98/bbl on 2020-04-20); the synthetic-data label says why it was used.
+- `test_heating_oil_hedge_stats_match_plain_formulas`: h\*, R² and correlation for heating oil on the
+  real weekly data (1,008 changes) match plain cov/var formulas. The team's Excel check (0.9430, 0.6410,
+  0.8006 on 2026-12-08) was on the earlier Yahoo snapshot and **must be redone on the EIA snapshot**.
+- **Not yet independently checked:** h\*, R² and ρ on the EIA snapshot in Excel; Brent, WTI and heating
+  oil prices against EIA; jet before 2021-12; any VaR level against an outside calculation. See `AI_LOG.md`.
 
 ## How to run
 
@@ -107,8 +107,8 @@ run.bat            # Windows
 It always uses the project's own `.venv`, so an older Streamlit from Anaconda or a global install can't get in the
 way. Tests: `.venv/bin/python -m pytest` (Windows: `.venv\Scripts\python -m pytest`).
 
-By default the app uses the dated snapshot in `data/sample_prices.csv`, so every run shows the same numbers.
-Switch "Download live data" on in the sidebar for the latest FRED / Yahoo Finance prices; if the download
+By default the app uses the dated snapshot in `data/fred_2026-12-08.csv`, so every run shows the same numbers.
+Switch "Download live data" on in the sidebar for the latest EIA spot prices from FRED; if the download
 fails, the app falls back to the snapshot.
 
 ## Deploy (Streamlit Community Cloud)
@@ -121,7 +121,7 @@ to `app.py`, and deploy. The resulting `*.streamlit.app` URL is the app link.
 | File | Purpose |
 |---|---|
 | `app.py` | Streamlit UI only |
-| `data.py` | Loads FRED jet fuel (DJFUELUSGULF) + yfinance BZ=F, CL=F, HO=F; falls back to `data/sample_prices.csv`, then synthetic data |
+| `data.py` | Loads EIA spot prices from FRED (DJFUELUSGULF, DCOILBRENTEU, DCOILWTICO, DDFUELNYH); falls back to the dated snapshot in `data/`, then synthetic data |
 | `pricing.py` | Black-76, Greeks, structure payoffs, cap/floor/breakeven analytics |
 | `proxy.py` | Hedge ratios, regressions, rolling correlation, basis |
 | `risk.py` | VaR/ES, stress, margin/LaR, limits, Kupiec backtest |
@@ -139,16 +139,15 @@ to `app.py`, and deploy. The resulting `*.streamlit.app` URL is the app link.
 | `.github/workflows/tests.yml` | Runs pytest on GitHub on every push |
 | `docs/` | Course guides: agent setup, Streamlit, git as a team |
 
-Refresh the bundled fallback CSV with `python data.py`.
+Save a new dated snapshot with `python data.py` (writes `data/fred_<today>.csv`), then point `SAMPLE_CSV` in `data.py` at it and add it to the Data table.
 
 ## Limitations
-- Options of any tenor are priced off the **front-month** futures price with a single flat volatility (no term structure, no skew).
-- The default implied volatility is past realised volatility, inflated by futures roll jumps, so premiums are likely overstated.
+- Options of any tenor are priced off today's **spot** price with a single flat volatility (no futures curve, no skew). Spot and futures differ, so the hedge's own basis to its futures contract is ignored.
+- The default implied volatility is past realised volatility of the spot price, not a quoted implied volatility.
 - The basis (jet minus proxy) is held at today's level in payoffs; the Proxy tab shows how much it moves.
 - Monte Carlo and Parametric VaR share the same normal assumptions; only Historical uses different ones.
 - The margin headroom card uses a 10-day, 95% horizon and can look safe while a historical crisis (2008) calls more collateral than the cash available.
-- Log returns drop non-positive prices, so the −\$37.63 WTI print (2020-04-20) is left out of WTI VaR and correlations.
-- Front-month futures contain roll jumps (e.g. heating oil on 2026-02-02, inside the default 1-year volatility window).
+- Log returns drop non-positive prices, so the −\$36.98 WTI spot price (2020-04-20) is left out of WTI VaR and correlations.
 - Very short sample periods or an empty data file can stop the app with an error instead of a message.
 - For teaching only; not investment advice.
 
