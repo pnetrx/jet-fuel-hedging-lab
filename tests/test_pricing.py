@@ -120,3 +120,32 @@ def test_collar_hand_calculation_cap_and_floor():
     m = pricing.profile_metrics(pricing.build_structure("Collar", 2.00, 2.50), premium=0.05)
     assert m["floor"] == pytest.approx(2.05, abs=1e-3)
     assert m["cap"] == pytest.approx(2.55, abs=1e-3)
+
+
+# Critic review 2026-12-08 (commit 7d6ed10), findings 3 and 4.
+def test_zero_vol_delta_is_discounted():
+    # Identity: at sigma = 0 the price is exp(-rT) * intrinsic, so an in-the-money call's delta is exp(-rT).
+    g = pricing.black76_greeks(5.0, 4.0, 1.0, 0.0, 0.10, "call")
+    assert float(g["delta"]) == pytest.approx(np.exp(-0.10))
+    g = pricing.black76_greeks(3.0, 4.0, 1.0, 0.0, 0.10, "put")
+    assert float(g["delta"]) == pytest.approx(-np.exp(-0.10))
+    # Finite-difference check of the same slope from the price function.
+    h = 1e-4
+    fd = (pricing.black76(5.0 + h, 4.0, 1.0, 0.0, 0.10) - pricing.black76(5.0 - h, 4.0, 1.0, 0.0, 0.10)) / (2 * h)
+    assert float(fd) == pytest.approx(np.exp(-0.10))
+
+
+@pytest.mark.parametrize("T, sigma", [(0.0, 0.3), (0.5, 0.0), (0.5, 0.3)])
+def test_unknown_option_kind_rejected(T, sigma):
+    with pytest.raises(ValueError):
+        pricing.black76(4.0, 4.0, T, sigma, 0.04, "banana")
+    with pytest.raises(ValueError):
+        pricing.black76_greeks(4.0, 4.0, T, sigma, 0.04, "banana")
+
+
+@pytest.mark.parametrize("strike", [0.0, -1.0])
+def test_non_positive_option_strike_rejected(strike):
+    with pytest.raises(ValueError):
+        pricing.build_structure("Call (cap)", strike)
+    with pytest.raises(ValueError):
+        pricing.build_structure("Collar", strike, 4.0)

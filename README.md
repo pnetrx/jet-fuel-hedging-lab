@@ -69,7 +69,7 @@ hedging: basis risk, VaR and Expected Shortfall, crisis stress tests, and margin
   zero mean and normal shocks scaled by the RiskMetrics volatility.
 
 ## Tests
-Run `pytest` (52 tests; also run by GitHub Actions on every push). Independent references:
+Run `pytest` (58 tests; also run by GitHub Actions on every push). Independent references:
 - `tests/test_pricing.py`
   - Black-76 vs Hull (11th ed., 2021), Example 18.6, p. 387: F = K = 20, T = 4 months, r = 9%,
     σ = 25%, put = 1.12. The app gives 1.1166.
@@ -138,6 +138,9 @@ Refresh the bundled fallback CSV with `python data.py`.
 - The basis (jet minus proxy) is held at today's level in payoffs; the Proxy tab shows how much it moves.
 - Monte Carlo and Parametric VaR share the same normal assumptions; only Historical uses different ones.
 - The margin headroom card uses a 10-day, 95% horizon and can look safe while a historical crisis (2008) calls more collateral than the cash available.
+- Log returns drop non-positive prices, so the −\$37.63 WTI print (2020-04-20) is left out of WTI VaR and correlations.
+- Front-month futures contain roll jumps (e.g. heating oil on 2026-02-02, inside the default 1-year volatility window).
+- Very short sample periods or an empty data file can stop the app with an error instead of a message.
 - For teaching only; not investment advice.
 
 ## AI use

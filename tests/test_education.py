@@ -14,7 +14,13 @@ def test_describe_every_structure(structure):
     strikes = {"Swap": [2.5], "Call (cap)": [2.8], "Collar": [2.2, 2.8], "Three-way collar": [2.2, 2.8, 3.4]}[structure]
     text = education.describe_hedge(structure, strikes, 0.05, 0.5, "Heating oil (ULSD)", 0.1)
     assert "50%" in text and "basis risk" in text
-    assert f"${strikes[-1] + 0.1:.2f}" in text or f"${strikes[-1] + 0.1 + 0.05:.2f}" in text
+    # Hand-worked levels in jet terms (basis +0.10, premium +0.05): swap = K + basis; cap/collar top =
+    # K + basis + premium; three-way collar: cap 2.80 + 0.10 + 0.05 = 2.95, protection ends at 3.40 + 0.10 = 3.50.
+    expected = {"Swap": ["$2.60"], "Call (cap)": ["$2.95"], "Collar": ["$2.35", "$2.95"],
+                "Three-way collar": ["$2.95", "$3.50", "$2.35"]}[structure]
+    for level in expected:
+        assert level in text
+    assert "On the hedged 50%" in text and "other 50% is unhedged" in text
 
 
 def test_no_basis_note_for_jet_hedge():
