@@ -126,6 +126,7 @@ Details, evidence and demo mitigants for C1–C9: [`CRITIC_LOG.md`](CRITIC_LOG.m
 | Tori | [`torib844`](https://github.com/torib844) | [bb22c8e](https://github.com/torib844/jet-fuel-hedging-lab/commit/bb22c8e) *(fork link in README; not verifiable in read-only session)* | not assessed |
 | Veronica | [`venguyen`](https://github.com/venguyen) | [2ce6689](https://github.com/venguyen/jet-fuel-hedging-lab/commit/2ce6689) *(fork link in README; not verifiable in read-only session)* | not assessed |
 
-*Team follow-up (2026-12-08): All three member commits are in the team repo (f3cb181, 2ce6689, bb22c8e). Examiner gaps fixed in PR #9. Data switched to public-domain EIA prices (PR #12); h*, R², ρ re-checked in Excel (PR #14).
+*Team follow-up (2026-12-08): All three member commits are in the team repo (f3cb181, 2ce6689, bb22c8e). Examiner gaps fixed in PR #9. Data switched to public-domain EIA prices (PR #12); h\*, R², ρ re-checked in Excel (PR #14).*
+
 ---
 *Note: Scores above are practice estimates only; the course instructor determines official grades. This review does not prove numerical correctness, privacy compliance, or that every student understands the entire app.*
