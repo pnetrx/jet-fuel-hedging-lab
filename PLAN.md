@@ -14,10 +14,10 @@ closed, critic and examiner run in fresh sessions and logged in AI_LOG.md.
 - 2026-12-08: added the course template's agents, skill, rubric and test workflow.
 
 ## Next steps
-2. Team: run the critic in a new session; log and check every finding in AI_LOG.md section 2.
-3. Team: check h*, R² and correlation for heating oil in Excel (SLOPE, RSQ, CORREL on weekly changes); add as a test.
-4. Team: check one row of data/sample_prices.csv against FRED (DJFUELUSGULF).
-5. Team: run the examiner in a new session; paste its report into AI_LOG.md section 3.
+1. Team: run the critic in a new session; log and check every finding in AI_LOG.md section 2.
+2. Team: check h*, R² and correlation for heating oil in Excel (SLOPE, RSQ, CORREL on weekly changes); add as a test.
+3. Team: check one row of data/sample_prices.csv against FRED (DJFUELUSGULF).
+4. Team: run the examiner in a new session; paste its report into AI_LOG.md section 3.
 
 ## Open questions
 - Does Yahoo Finance's terms of use allow publishing the bundled CSV and the deployed app? If not,
