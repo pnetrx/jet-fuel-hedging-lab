@@ -64,6 +64,15 @@ new session; full report in [`CRITIC_REVIEW.md`](CRITIC_REVIEW.md)). Commit revi
 | F8 | 2026-12-08 | 7d6ed10 | Test gaps: no test loads the CSV; contracts test reuses the code; no independent VaR level test; no T = 0 / σ = 0 Greek tests | med | σ = 0 Greeks now tested (F4). Others open: planned Excel check of h\*, R², ρ on the CSV (PLAN.md) | see F4 |
 | F9 | 2026-12-08 | 7d6ed10 | Margin headroom card shows +\$21.96M while the 2008 stress row calls \$28.4M against \$25M cash (same as C1) | high | Fixed: red warning on the Risk tab when any stress collateral call plus initial margin exceeds cash | — (checked in the app: warning names the 2008 crash) |
 
+**Second fresh-session critic run**, 2026-12-08, commit `883fd86`. Gemini (Antigravity) in a new `critic` session following `.github/agents/critic.agent.md`; no files edited. pytest: 58 passed (Python 3.15.2). Confirmed fixed: F3, F4, F7.2, F9. F2 partly fixed; the remainder is F11. Logged by: Daniel L *pnetrx.
+
+| ID | Date | Commit reviewed | Finding | Severity | What we did | Test added |
+|---|---|---|---|---|---|---|
+| F10 | 2026-12-08 | 883fd86 | Tab 2 crashes (`IndexError` in `shade_episodes`) when the sample is shorter than the rolling window, e.g. 2026–2026 weekly | high | Reproduced. Fixed in bf359b0: shading skipped when there is no data | `tests/test_app.py::test_proxy_tab_survives_sample_shorter_than_window` |
+| F11 | 2026-12-08 | 883fd86 | Three-way collar summary omits the premium above the top strike ("minus \$1.00"; correct is minus \$0.95 for 3.45/4.25/5.25 with \$0.05 premium, i.e. \$5.05 at spot \$6.00) | med | Confirmed by hand calculation. Fixed in bf359b0 | `test_three_way_collar_text_includes_premium_above_top_strike` |
+| F12 | 2026-12-08 | 883fd86 | Limit monitor shows a red breach when a limit is \$0 and usage is \$0 | low | Confirmed. Fixed in bf359b0: a zero limit is breached only if used | `test_zero_limit_is_breached_only_when_used` |
+| F13 | 2026-12-08 | 883fd86 | Direct calls to `black76` with strike ≤ 0 still divide by zero; zero-time Greeks and negative three-way strikes untested | low | Not fixed: the app blocks strikes ≤ 0 before pricing (F3), so users cannot reach it | — |
+
 Details, evidence and demo mitigants for C1–C9: [`CRITIC_LOG.md`](CRITIC_LOG.md).
 
 ## 3. Examiner practice
