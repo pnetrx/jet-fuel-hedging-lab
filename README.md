@@ -2,7 +2,7 @@
 
 MSF 8615 Derivatives, Villanova University · Team: see [Team contributions](#team-contributions)
 
-**Live app:** https://torib844-jet-fuel-hedging-lab-app-5nbelm.streamlit.app
+**Live app:** https://jet-fuel-hedging-lab-yed7cvgwtbameh5mgwmhji.streamlit.app/
 
 ## The question
 If jet fuel prices spike, how much does a hedge save an airline, and what risk does it leave behind?
